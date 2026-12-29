@@ -1,5 +1,5 @@
 /* Deixa o app abrir sem internet. Busca a versão nova primeiro e usa a cópia guardada se a rede falhar. */
-const CACHE = "trilha-v1";
+const CACHE = "trilha-v2";
 const ARQUIVOS = ["./", "index.html", "css/estilo.css", "manifest.webmanifest", "icones/icone.svg", "icones/icone-192.png",
   "fontes/overpass-latin-wght-normal.woff2", "fontes/overpass-latin-ext-wght-normal.woff2",
   "js/conteudo/humanas-1.js", "js/conteudo/humanas-2.js", "js/conteudo/exatas.js", "js/conteudo/concursos.js",
