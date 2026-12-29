@@ -1,7 +1,7 @@
 /* Guarda os dados no aparelho e junta versões de aparelhos diferentes.
    Cada registro tem id, u (hora da última mudança) e x: 1 quando foi apagado. */
 (function () {
-  const COLECOES = ["topicos", "areas", "extras", "perguntas", "respostas", "simulados", "metas", "resumos", "mapas", "sessoes"];
+  const COLECOES = ["topicos", "areas", "extras", "perguntas", "respostas", "simulados", "metas", "resumos", "mapas", "sessoes", "subs", "editais"];
   const vazio = () => Object.fromEntries(COLECOES.map((c) => [c, {}]));
 
   /* Para cada registro vence a mudança mais recente. */

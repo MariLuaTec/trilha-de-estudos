@@ -39,3 +39,9 @@ test("estudo já feito reduz o que falta e áreas se alternam", () => {
   assert.equal(p.estudo, 300);
   assert.deepEqual(Plano.intercalar([{ id: 1, area: "a" }, { id: 2, area: "a" }, { id: 3, area: "b", sit: "focar" }]).map((i) => i.id), [3, 1, 2]);
 });
+test("níveis altos pedem mais tempo e subtópicos vistos descontam", () => {
+  const um = { ...base, tops: ["a.1"] };
+  assert.equal(Plano.planejar(um, { ...ctx, nivel: () => 3 }).estudo, 300);
+  assert.equal(Plano.planejar(um, { ...ctx, nivel: () => 3, vistos: () => 0.5 }).estudo, 150);
+  assert.equal(Plano.planejar(um, { ...ctx, vistos: () => 0.5, feitos: () => 75 }).estudo, 75);
+});

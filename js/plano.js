@@ -1,6 +1,7 @@
 /* Contas de domínio e de tempo de estudo. Sem tela aqui, para poder testar. */
 (function () {
   const HORAS = { zero: 4, basico: 2.5, revisao: 1.5 };
+  const PESO = [1, 1, 1.25, 2, 3, 4]; // níveis mais altos pedem mais tempo
   const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const deIso = (s) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d); };
   const somar = (s, n) => { const d = deIso(s); d.setDate(d.getDate() + n); return iso(d); };
@@ -38,12 +39,14 @@
     return r;
   }
 
-  /* meta: { data, dias:[0..6], nivel, max, tops }; ctx: { hoje, area(id), sit(id), feitos(id) minutos antes de hoje } */
+  /* meta: { data, dias:[0..6], nivel, max, tops }; ctx: { hoje, area(id), sit(id), feitos(id) minutos antes de hoje,
+     nivel(id) 1 a 5 e vistos(id) parte dos subtópicos já vista, de 0 a 1 (opcionais) } */
   function planejar(meta, ctx) {
     const base = HORAS[meta.nivel] * 60;
     const itens = meta.tops.map((id) => {
-      const sit = ctx.sit(id), feito = ctx.feitos(id);
-      let min = sit === "dominado" ? 30 : sit === "focar" ? base * 1.25 : base;
+      const sit = ctx.sit(id), cheio = base * PESO[ctx.nivel?.(id) || 1];
+      const feito = Math.max(ctx.feitos(id), cheio * (ctx.vistos?.(id) || 0));
+      let min = sit === "dominado" ? 30 : sit === "focar" ? cheio * 1.25 : cheio;
       min = Math.max(sit === "focar" ? 30 : 0, min - feito);
       return { id, sit, area: ctx.area(id), min: Math.round(min / 5) * 5 };
     });
@@ -79,5 +82,5 @@
     });
     return { itens, estudo, total, nDias: datas.length, nec, porDia, cabe, termina, agenda, sobra: fila.length };
   }
-  Object.assign(globalThis, { Plano: { HORAS, iso, deIso, somar, desempenho, situacao, diasDeEstudo, intercalar, planejar } });
+  Object.assign(globalThis, { Plano: { HORAS, PESO, iso, deIso, somar, desempenho, situacao, diasDeEstudo, intercalar, planejar } });
 })();

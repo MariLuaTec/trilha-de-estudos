@@ -12,14 +12,18 @@
   const embaralhar = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   /* ---------- leitura dos dados ---------- */
+  const slug = (t) => Edital.limpo(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
   function areas() {
-    const extras = Dados.todos("extras");
+    const todos = Dados.todos("extras"), extras = todos.filter((e) => !e.pai), filhos = new Map();
+    for (const e of todos) if (e.pai) filhos.set(e.pai, [...(filhos.get(e.pai) || []), e]);
+    const pronto = (t) => ({ ...t, nivel: t.nivel || 1, subs: [...(t.subs || []).map((nome) => ({ nome, id: t.id + "/" + slug(nome) })), ...(filhos.get(t.id) || []).map((e) => ({ nome: e.nome, id: t.id + "/" + slug(e.nome), extra: e.id }))] });
+    const meus = (id, desc) => extras.filter((e) => e.area === id).map((e) => ({ id: e.id, nome: e.nome, desc, meu: 1, nivel: e.nivel, subs: e.subs }));
     return [
-      ...AREAS.map((a) => ({ ...a, topicos: [...a.topicos, ...extras.filter((e) => e.area === a.id).map((e) => ({ id: e.id, nome: e.nome, desc: "Tópico seu", meu: 1 }))] })),
-      ...Dados.todos("areas").sort((a, b) => a.nome.localeCompare(b.nome)).map((a) => ({
-        id: a.id, cod: a.nome.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "ME", nome: a.nome, cor: "#3F5B7A", minha: 1, links: [],
-        topicos: [...a.topicos.map((t) => ({ ...t, desc: "" })), ...extras.filter((e) => e.area === a.id).map((e) => ({ id: e.id, nome: e.nome, desc: "", meu: 1 }))],
-      })),
+      ...AREAS.map((a) => ({ ...a, topicos: [...a.topicos, ...meus(a.id, "Tópico seu")].map(pronto) })),
+      ...Dados.todos("areas").sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome)).map((a) => {
+        const app = a.base && AREAS.find((x) => x.id === a.base);
+        return { id: a.id, cod: app?.cod || a.nome.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "ME", nome: a.nome, cor: app?.cor || "#3F5B7A", minha: 1, edital: a.edital, base: a.base, links: app?.links || [], topicos: [...a.topicos.map((t) => ({ ...t, desc: "" })), ...meus(a.id, "")].map(pronto) };
+      }),
     ];
   }
   let cache = null;
@@ -30,15 +34,26 @@
     const pergs = [...PERGUNTAS, ...Dados.todos("perguntas")].filter((p) => tops.has(p.top));
     const porTop = new Map();
     for (const p of pergs) { if (!porTop.has(p.top)) porTop.set(p.top, []); porTop.get(p.top).push(p); }
-    const des = new Map(), sit = new Map();
-    for (const id of tops.keys()) {
+    /* Tópico de edital usa também as questões do tópico parecido do app. */
+    for (const t of tops.values()) if (t.ref && porTop.has(t.ref)) porTop.set(t.id, [...(porTop.get(t.id) || []), ...porTop.get(t.ref)]);
+    const des = new Map(), sit = new Map(), vistos = new Map();
+    for (const [id, t] of tops) {
+      const v = t.subs.filter((x) => Dados.um("subs", x.id)).length; vistos.set(id, v);
       const d = Plano.desempenho((porTop.get(id) || []).map((p) => Dados.um("respostas", p.id)).filter(Boolean));
-      des.set(id, d); sit.set(id, Plano.situacao(Dados.um("topicos", id)?.st, d));
+      des.set(id, d); sit.set(id, Plano.situacao(marcado(id, v), d));
     }
-    return (cache = { areas: as, tops, pergs, porTop, des, sit });
+    return (cache = { areas: as, tops, pergs, porTop, des, sit, vistos });
   }
+  /* Quem já viu um subtópico está estudando o tópico. */
+  const marcado = (id, v) => { const st = Dados.um("topicos", id)?.st; return st === "dominado" ? st : v ? "estudando" : st || "falta"; };
   const escolhidos = () => Dados.todos("topicos").filter((t) => t.sel && base().tops.has(t.id)).map((t) => t.id);
   const marcar = (id, m) => Dados.por("topicos", { ...(Dados.um("topicos", id) || {}), id, ...m });
+  const NOMES = NIVEIS.map((n) => n?.[0]);
+  const niveisDe = (a) => [1, 2, 3, 4, 5].filter((n) => a.topicos.some((t) => t.nivel === n));
+  const doNivel = (a, n) => a.topicos.filter((t) => t.nivel === n);
+  const nivelAtual = (a) => { const ns = niveisDe(a); return ns.find((n) => doNivel(a, n).some((t) => base().sit.get(t.id) !== "dominado")) || ns[0] || 1; };
+  /* Situação de um grupo de tópicos, para desenhar uma estação só. */
+  const resumoSit = (ts) => { const s = ts.map((t) => base().sit.get(t.id)); return s.every((x) => x === "dominado") ? "dominado" : s.includes("focar") ? "focar" : s.some((x) => x !== "falta") ? "estudando" : "falta"; };
   const contagem = (a) => a.topicos.filter((t) => base().sit.get(t.id) === "dominado").length;
 
   /* ---------- pedaços de tela ---------- */
@@ -49,26 +64,31 @@
   };
   const MENU = [["inicio", "Início"], ["areas", "Áreas"], ["provas", "Provas"], ["simulados", "Simulados"], ["plano", "Plano"], ["caderno", "Caderno"], ["conta", "Conta"]];
   const cod = (a) => `<span class="cod" style="--cor:${a.cor}" aria-hidden="true">${esc(a.cod)}</span>`;
-  const via = (a) => `<div class="via" style="--cor:${a.cor}" aria-hidden="true">${a.topicos.slice(0, 16).map((t) => `<span class="pt ${base().sit.get(t.id)}"></span>`).join("")}</div>`;
+  const via = (a) => { const ns = niveisDe(a), pts = ns.length > 1 ? ns.map((n) => resumoSit(doNivel(a, n))) : a.topicos.slice(0, 16).map((t) => base().sit.get(t.id)); return `<div class="via" style="--cor:${a.cor}" aria-hidden="true">${pts.map((p) => `<span class="pt ${p}"></span>`).join("")}</div>`; };
   const et = (s) => `<span class="et ${s}">${SIT[s]}</span>`;
   const links = (ls) => `<ul class="links">${ls.map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><small>${esc(d)}</small></li>`).join("")}</ul>`;
-  const cartaoArea = (a) => { const n = contagem(a), f = a.topicos.length - n; return `<a class="cartao area" href="#/areas/${esc(a.id)}"><div class="lado">${cod(a)}<h2>${esc(a.nome)}</h2></div>${via(a)}<p class="fraco">${f ? "Faltam " + f + " de " + a.topicos.length + " tópicos" : "Todos os tópicos dominados"}</p></a>`; };
-  const topicoLinha = (id) => { const t = base().tops.get(id); return t ? `${cod(t.area)} <span class="nome">${esc(t.nome)}</span>` : ""; };
+  const cartaoArea = (a) => {
+    const n = contagem(a), f = a.topicos.length - n, ns = niveisDe(a), at = nivelAtual(a), dn = doNivel(a, at);
+    return `<a class="cartao area" href="#/areas/${esc(a.id)}"><div class="lado">${cod(a)}<h2>${esc(a.nome)}</h2></div>${via(a)}<p class="fraco">${!f ? "Todos os tópicos dominados" : ns.length > 1 ? `${NOMES[at]}: ${dn.filter((t) => base().sit.get(t.id) === "dominado").length} de ${dn.length}. Ao todo, faltam ${f} tópicos.` : "Faltam " + f + " de " + plural(a.topicos.length, "tópico", "tópicos")}</p></a>`;
+  };
+  const topicoLinha = (id) => { const t = base().tops.get(id); return t ? `${cod(t.area)} <span class="nome">${esc(t.nome)}${t.nivel > 1 ? ` <small class="fraco">${NOMES[t.nivel]}</small>` : ""}</span>` : ""; };
 
   function escolha(marcados, abrir = []) {
     const m = new Set(marcados);
     return `<div class="escolha">${base().areas.map((a) => {
-      const n = a.topicos.filter((t) => m.has(t.id)).length;
-      return `<details data-area="${esc(a.id)}" ${abrir.includes(a.id) ? "open" : ""}><summary>${cod(a)} ${esc(a.nome)} <span class="q num">${n ? n + " de " + a.topicos.length : ""}</span></summary><div class="ops">
+      const n = a.topicos.filter((t) => m.has(t.id)).length, ns = niveisDe(a), ed = a.edital && Dados.um("editais", a.edital);
+      const caixas = (ts) => ts.map((t) => `<label class="marcar"><input type="checkbox" name="top" value="${esc(t.id)}" data-sit="${base().sit.get(t.id)}" ${m.has(t.id) ? "checked" : ""}> ${esc(t.nome)}</label>`).join("");
+      return `<details data-area="${esc(a.id)}" ${abrir.includes(a.id) ? "open" : ""}><summary>${cod(a)} <span>${esc(a.nome)}${ed ? ` <small class="fraco">${esc(ed.nome)}</small>` : ""}</span> <span class="q num">${n ? n + " de " + a.topicos.length : ""}</span></summary><div class="ops">
       <div class="lado"><button type="button" class="bt leve" data-a="esc-todos">Todos</button><button type="button" class="bt leve" data-a="esc-faltam">Só os que faltam</button><button type="button" class="bt leve" data-a="esc-nenhum">Nenhum</button></div>
-      ${a.topicos.map((t) => `<label class="marcar"><input type="checkbox" name="top" value="${esc(t.id)}" data-sit="${base().sit.get(t.id)}" ${m.has(t.id) ? "checked" : ""}> ${esc(t.nome)}</label>`).join("")}</div></details>`;
+      ${ns.length > 1 ? ns.map((k) => `<div class="grupo" role="group" aria-label="${NOMES[k]}"><div class="lado entre"><b>${NOMES[k]}</b><button type="button" class="bt leve" data-a="esc-nivel">Marcar nível</button></div>${caixas(doNivel(a, k))}</div>`).join("") : caixas(a.topicos)}</div></details>`;
     }).join("")}</div>`;
   }
 
   /* ---------- telas ---------- */
   const T = {};
   const planoDe = (meta) => Plano.planejar({ ...meta, tops: meta.tops.filter((t) => base().tops.has(t)) }, {
-    hoje: hoje(), area: (id) => base().tops.get(id).area.id, sit: (id) => base().sit.get(id),
+    hoje: hoje(), area: (id) => base().tops.get(id).area.id, sit: (id) => base().sit.get(id), nivel: (id) => base().tops.get(id).nivel,
+    vistos: (id) => { const n = base().tops.get(id).subs.length; return n ? base().vistos.get(id) / n : 0; },
     feitos: (id) => Dados.todos("sessoes").filter((s) => s.top === id && s.dia < hoje() && s.dia >= meta.criada).reduce((s, x) => s + x.min, 0),
   });
   const metasAtivas = () => Dados.todos("metas").filter((m) => m.data > hoje()).sort((a, b) => a.data.localeCompare(b.data));
@@ -99,42 +119,57 @@
   T.areas = (id, q) => {
     if (id) return telaArea(id, q);
     return `<div class="topo"><h1>Áreas de estudo</h1><p class="fraco">Escolha uma área para ver tudo o que falta estudar e onde aprender de graça.</p></div>
-    <div class="grade">${base().areas.map(cartaoArea).join("")}</div>
-    <div class="lado"><button class="bt" data-a="nova-area">Criar uma área minha</button></div>`;
+    <div class="grade">${base().areas.filter((a) => !a.edital).map(cartaoArea).join("")}</div>
+    <div class="lado"><button class="bt" data-a="nova-area">Criar uma área minha</button><a class="bt" href="#/provas/ler">Adicionar edital</a></div>
+    ${Dados.todos("editais").map((e) => `<section class="sec"><div class="lado entre"><h2>${esc(e.nome)}</h2><a href="#/provas/edital/${esc(e.id)}">Ver edital</a></div><div class="grade">${areasDoEdital(e.id).map(cartaoArea).join("")}</div></section>`).join("")}`;
   };
+  const areasDoEdital = (id) => base().areas.filter((a) => a.edital === id);
   function telaArea(id, q) {
     const b = base(), a = b.areas.find((x) => x.id === id);
     if (!a) return naoAchei("Essa área não existe mais.", "#/areas", "Ver as áreas");
-    const so = q.get("so") || "todos", aberto = q.get("t");
-    const lista = a.topicos.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
-    const sel = new Set(escolhidos()), n = contagem(a);
-    return `<div class="topo"><a href="#/areas">Áreas</a><div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${a.topicos.length} tópicos. Faltam ${a.topicos.length - n}.`}</p></div>
-    ${a.links.length ? `<section class="cartao"><h2>Plataformas para estudar</h2>${links(a.links)}</section>` : ""}
-    <section class="sec"><div class="lado entre"><h2>Tópicos</h2><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="#/areas/${esc(id)}?so=${k}">${r}</a>`).join("")}</div></div>
-    ${lista.length ? `<div class="lado"><button class="bt leve" data-a="sel-todos" data-area="${esc(id)}">Escolher todos os que faltam</button></div><ul class="linha" style="--cor:${a.cor}">${lista.map((t) => {
-      const s = b.sit.get(t.id), d = b.des.get(t.id), st = Dados.um("topicos", t.id)?.st || "falta", nq = (b.porTop.get(t.id) || []).length, busca = encodeURIComponent(a.nome + " " + t.nome);
-      const notas = Dados.todos("resumos").filter((r) => r.top === t.id);
+    const so = q.get("so") || "todos", aberto = q.get("t"), ns = niveisDe(a), ed = a.edital && Dados.um("editais", a.edital);
+    const nv = (aberto && b.tops.get(aberto)?.nivel) || (ns.includes(+q.get("n")) ? +q.get("n") : nivelAtual(a)), varios = ns.length > 1;
+    const tops = varios ? doNivel(a, nv) : a.topicos;
+    const lista = tops.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
+    const sel = new Set(escolhidos()), n = contagem(a), end = (k, f) => `#/areas/${esc(id)}?n=${k}${f === "todos" ? "" : "&so=" + f}`;
+    return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
+    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button><button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button></div></div>
+    ${varios ? `<nav class="niveis" aria-label="Nível" style="--cor:${a.cor}">${ns.map((k) => { const ts = doNivel(a, k), d = ts.filter((t) => b.sit.get(t.id) === "dominado").length; return `<a href="${end(k, so)}" ${k === nv ? 'aria-current="true"' : ""}><span class="pt ${resumoSit(ts)}" aria-hidden="true"></span><b>${NOMES[k]}</b><small class="num">${d} de ${ts.length}</small></a>`; }).join("")}</nav>` : ""}
+    <section class="sec"><div class="lado entre"><div><h2>${varios ? "Tópicos do nível " + NOMES[nv].toLowerCase() : "Tópicos"}</h2>${varios ? `<p class="fraco">${NIVEIS[nv][1]}.</p>` : ""}</div><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="${end(nv, k)}">${r}</a>`).join("")}</div></div>
+    ${lista.length ? `<div class="lado"><button class="bt leve" data-a="sel-todos" data-area="${esc(id)}" data-nivel="${varios ? nv : 0}">Escolher todos os que faltam${varios ? " neste nível" : ""}</button></div><ul class="linha" style="--cor:${a.cor}">${lista.map((t) => {
+      const s = b.sit.get(t.id), d = b.des.get(t.id), v = b.vistos.get(t.id), st = marcado(t.id, v), nq = (b.porTop.get(t.id) || []).length, yt = (x) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(x + " aula");
+      const notas = Dados.todos("resumos").filter((r) => r.top === t.id), ref = t.ref && b.tops.get(t.ref);
       return `<li id="t-${esc(t.id)}"><span class="pt ${s}" aria-hidden="true"></span><div class="cab"><div class="nome"><h3>${esc(t.nome)}</h3>${t.desc ? `<p class="fraco pq">${esc(t.desc)}</p>` : ""}</div>${s === "falta" ? "" : et(s)}
         <label class="agora"><input type="checkbox" data-c="agora" data-id="${esc(t.id)}" ${sel.has(t.id) ? "checked" : ""}> Estudar agora</label>
-        <select data-c="st" data-id="${esc(t.id)}" aria-label="Situação de ${esc(t.nome)}">${[["falta", "Falta estudar"], ["estudando", "Estudando"], ["dominado", "Já sei"]].map(([k, r]) => `<option value="${k}" ${st === k ? "selected" : ""}>${r}</option>`).join("")}</select></div>
-        <details ${aberto === t.id ? "open" : ""}><summary>Onde estudar</summary><div class="sec">${links([["Videoaulas no YouTube", "https://www.youtube.com/results?search_query=" + busca + "%20aula", "Busca por este tópico"], ["Wikipédia", "https://pt.wikipedia.org/w/index.php?search=" + encodeURIComponent(t.nome.replace(/:.*/, "")), "Leitura de apoio"], ...a.links.slice(0, 2)])}
+        <select data-c="st" data-id="${esc(t.id)}" aria-label="Situação de ${esc(t.nome)}">${[["falta", "Falta estudar"], ["estudando", "Estudando"], ["dominado", "Já sei"]].map(([k, r]) => `<option value="${k}" ${st === k ? "selected" : ""} ${k === "falta" && v ? "disabled" : ""}>${r}</option>`).join("")}</select></div>
+        <details ${aberto === t.id ? "open" : ""}><summary>${t.subs.length ? `${plural(t.subs.length, "subtópico", "subtópicos")}${v ? ", " + plural(v, "visto", "vistos") : ""}, e onde estudar` : "Onde estudar"}</summary><div class="sec">
+        ${t.subs.length ? `<ul class="subs">${t.subs.map((x) => `<li><label class="marcar"><input type="checkbox" data-c="sub" data-id="${esc(x.id)}" ${Dados.um("subs", x.id) ? "checked" : ""}> <span>${esc(x.nome)}</span></label><a href="${esc(yt(x.nome + " " + (x.nome.length > 40 ? "" : t.nome.length < 60 ? t.nome : a.nome)))}" target="_blank" rel="noopener" aria-label="Aulas sobre ${esc(x.nome)}">Aulas</a>${x.extra ? `<button class="bt leve" data-a="tirar-sub" data-id="${esc(x.extra)}" aria-label="Remover ${esc(x.nome)}">Remover</button>` : ""}</li>`).join("")}</ul><p class="fraco pq">Marque o que você já estudou.</p>` : ""}
+        <div><button class="bt leve" data-a="novo-sub" data-id="${esc(t.id)}">Adicionar subtópico</button></div>
+        ${links([["Videoaulas no YouTube", yt(a.nome + " " + t.nome), "Busca por este tópico"], ["Wikipédia", "https://pt.wikipedia.org/w/index.php?search=" + encodeURIComponent(t.nome.replace(/:.*/, "")), "Leitura de apoio"], ...(t.nivel > 2 ? [["Google Acadêmico", "https://scholar.google.com.br/scholar?hl=pt-BR&q=" + encodeURIComponent(t.nome + " " + a.nome), "Artigos e teses"], ["Teses e dissertações", "https://bdtd.ibict.br/vufind/Search/Results?lookfor=" + encodeURIComponent(t.nome), "Biblioteca digital do Ibict"]] : []), ...a.links.slice(0, 2)])}
+        ${ref ? `<p class="fraco">Parecido com <a href="#/areas/${esc(ref.area.id)}?t=${esc(ref.id)}">${esc(ref.nome)}</a>, em ${esc(ref.area.nome)}. As questões vêm de lá. <button class="bt leve" data-a="sem-ref" data-area="${esc(id)}" data-id="${esc(t.id)}">Não é este assunto</button></p>` : ""}
         <p class="fraco">${d.n ? `Você acertou ${d.ok} de ${d.n} questões deste tópico.` : nq ? `Há ${plural(nq, "questão", "questões")} para praticar.` : "Ainda não há questões deste tópico. Você pode criar as suas."}</p>
         <div class="lado">${nq ? `<button class="bt" data-a="praticar" data-id="${esc(t.id)}">Praticar</button>` : ""}<button class="bt" data-a="nova-perg" data-id="${esc(t.id)}">Criar questões</button><button class="bt" data-a="novo-resumo" data-id="${esc(t.id)}">Escrever resumo</button>${t.meu ? `<button class="bt mal" data-a="tirar-top" data-id="${esc(t.id)}">Remover tópico</button>` : ""}</div>
         ${notas.length ? `<p>Resumos: ${notas.map((r) => `<a href="#/caderno/resumo/${esc(r.id)}">${esc(r.titulo || "Sem título")}</a>`).join(", ")}</p>` : ""}</div></details></li>`;
-    }).join("")}</ul>` : `<div class="vazio"><p>${so === "faltam" ? "Nada falta por aqui." : "Nenhum tópico dominado ainda. Acerte 80% das questões de um tópico, com pelo menos 3 respondidas, e ele aparece aqui."}</p></div>`}
-    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}">Adicionar tópico</button><button class="bt" data-a="mapa-area" data-area="${esc(id)}">Criar mapa mental desta área</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover área</button>` : ""}</div></section>
+    }).join("")}</ul>` : `<div class="vazio"><p>${so === "faltam" ? "Nada falta por aqui." : "Nenhum tópico dominado ainda. Acerte 80% das questões de um tópico, com pelo menos 3 respondidas, e ele aparece aqui."}</p></div>`}</section>
+    ${a.links.length ? `<section class="cartao"><h2>Plataformas para estudar</h2>${links(a.links)}</section>` : ""}
+    ${a.fontes?.length ? `<details><summary>De onde vieram os tópicos</summary><div class="sec"><p class="fraco">Os tópicos se apoiam nestas grades, ementas e editais. Os níveis mestre e doutor são uma introdução aos temas, não o programa de um curso.</p>${links(a.fontes.map(([t, u]) => [t, u, "Documento oficial ou material de preparação"]))}</div></details>` : ""}
+    ${a.minha ? `<div class="lado"><button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? "disciplina" : "área"}</button></div>` : ""}
     ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}`;
   }
   const naoAchei = (t, h, r) => `<div class="vazio"><h1>${t}</h1><a class="bt" href="${h}">${r}</a></div>`;
 
-  T.provas = (tipo = "concurso") => {
+  T.provas = (tipo = "concurso", q, sub) => {
+    if (tipo === "ler") return telaLer(q);
+    if (tipo === "edital") return telaEdital(sub);
     const tr = TRILHAS[tipo] || TRILHAS.concurso; if (!TRILHAS[tipo]) tipo = "concurso";
     const ms = Dados.todos("metas").filter((m) => m.tipo === tipo).sort((a, b) => a.data.localeCompare(b.data));
+    const eds = Dados.todos("editais").filter((e) => e.tipo === tipo).sort((a, b) => b.t - a.t);
     const as = tr.areas.map((id) => base().areas.find((a) => a.id === id));
     return `<div class="topo"><h1>Provas</h1><p class="fraco">${tr.desc}</p></div>
     <div class="abas">${Object.entries(TRILHAS).map(([k, t]) => `<a class="bt ${k === tipo ? "pri" : ""}" ${k === tipo ? 'aria-current="true"' : ""} href="#/provas/${k}">${t.nome}</a>`).join("")}</div>
+    ${eds.length ? `<section class="sec"><h2>${tipo === "faculdade" ? "Minhas ementas" : "Meus editais"}</h2><div class="grade">${eds.map(cartaoEdital).join("")}</div></section>` : ""}
     <section class="sec"><h2>Minhas provas</h2>${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div>` : `<p class="fraco">Nenhuma prova cadastrada aqui.</p>`}
-    <div class="lado"><a class="bt pri" href="#/plano/novo?tipo=${tipo}">Cadastrar prova e montar plano</a><button class="bt" data-a="colar" data-tipo="${tipo}">Colar ${tr.cola}</button></div></section>
+    <div class="lado"><a class="bt pri" href="#/provas/ler?tipo=${tipo}">Adicionar ${tr.cola}</a><a class="bt" href="#/plano/novo?tipo=${tipo}">Cadastrar prova e montar plano</a></div><p class="fraco pq">Envie o PDF ou cole o texto. O app encontra as disciplinas e cria os tópicos e subtópicos.</p></section>
     ${as.length ? `<section class="sec"><div class="lado entre"><h2>Disciplinas mais comuns</h2><a href="#/simulados?tipo=${tipo}">Simulado com todas</a></div><div class="grade">${as.map(cartaoArea).join("")}</div>${tipo === "concurso" ? '<p class="fraco">Cada concurso tem seu edital. Confira nele as disciplinas e os conteúdos cobrados.</p>' : ""}</section>` : ""}
     <section class="cartao"><h2>Provas anteriores e cursos</h2>${links(tr.links)}</section>`;
   };
@@ -142,6 +177,59 @@
     const tops = m.tops.filter((t) => base().tops.has(t)), ok = tops.filter((t) => base().sit.get(t) === "dominado").length;
     const falta = Math.round((Plano.deIso(m.data) - Plano.deIso(hoje())) / 864e5);
     return `<a class="cartao area" href="#/plano/${esc(m.id)}"><h2>${esc(m.nome)}</h2><div class="barra"><i style="width:${tops.length ? (100 * ok) / tops.length : 0}%"></i></div><p class="fraco">${ok} de ${tops.length} tópicos dominados. ${falta > 0 ? (falta === 1 ? "Falta 1 dia." : `Faltam ${falta} dias.`) : "Prazo encerrado."}</p></a>`;
+  }
+
+  /* ---------- editais ---------- */
+  function cartaoEdital(e) {
+    const ts = areasDoEdital(e.id).flatMap((a) => a.topicos), ok = ts.filter((t) => base().sit.get(t.id) === "dominado").length;
+    return `<a class="cartao area" href="#/provas/edital/${esc(e.id)}"><h2>${esc(e.nome)}</h2>${e.cargo ? `<p>${esc(e.cargo)}</p>` : ""}<div class="barra"><i style="width:${ts.length ? (100 * ok) / ts.length : 0}%"></i></div><p class="fraco">${ok} de ${plural(ts.length, "tópico dominado", "tópicos dominados")}${e.data ? ". Prova em " + dataBr(e.data) : ""}</p></a>`;
+  }
+  function telaEdital(id) {
+    const e = Dados.um("editais", id); if (!e) return naoAchei("Esse edital não existe mais.", "#/provas", "Ver provas");
+    const as = areasDoEdital(id), ts = as.flatMap((a) => a.topicos), falta = ts.filter((t) => base().sit.get(t.id) !== "dominado").length;
+    const ms = Dados.todos("metas").filter((m) => m.edital === id);
+    return `<div class="topo"><a href="#/provas/${esc(e.tipo)}">Provas</a><h1>${esc(e.nome)}</h1>${e.cargo ? `<p>${esc(e.cargo)}</p>` : ""}<p class="fraco">Faltam ${falta} de ${plural(ts.length, "tópico", "tópicos")}.</p>
+    <div class="lado"><a class="bt pri" href="#/plano/novo?edital=${esc(id)}">Montar plano</a><a class="bt" href="#/simulados?edital=${esc(id)}">Fazer simulado</a></div></div>
+    ${e.info.length ? `<section class="cartao"><h2>Informações do edital</h2><dl class="ficha">${e.info.map((x) => `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}</dd></div>`).join("")}</dl><p class="fraco pq">Lidas pelo app no documento. Confira datas e valores no edital oficial e nas retificações.</p></section>` : ""}
+    ${ms.length ? `<section class="sec"><h2>Planos</h2><div class="grade">${ms.map(cartaoMeta).join("")}</div></section>` : ""}
+    <section class="sec"><h2>Disciplinas</h2><div class="grade">${as.map(cartaoArea).join("")}</div></section>
+    <div><button class="bt mal" data-a="tirar-edital" data-id="${esc(id)}">Excluir edital</button></div>`;
+  }
+  let leitura = null, guardado = "";
+  function telaLer(q) {
+    const tipo = TRILHAS[q.get("tipo")] ? q.get("tipo") : leitura?.tipo || "concurso", fac = tipo === "faculdade", nome = fac ? "ementa" : "edital";
+    if (!leitura) return `<div class="topo"><a href="#/provas/${tipo}">Provas</a><h1>Adicionar ${nome}</h1><p class="fraco">O app lê o documento neste aparelho, encontra as disciplinas e cria os tópicos. O arquivo não é enviado a ninguém.</p></div>
+      <form data-f="ler" data-tipo="${tipo}" class="cartao">
+      ${fac ? "" : `<fieldset><legend>É para</legend><div class="pilulas">${["concurso", "vestibular"].map((k) => `<label><input type="radio" name="tipo" value="${k}" ${k === tipo ? "checked" : ""}><span>${TRILHAS[k].nome}</span></label>`).join("")}</div></fieldset>`}
+      <label class="campo">Arquivo do ${nome}<input type="file" name="arq" accept=".pdf,.txt,application/pdf,text/plain"><small>PDF ou texto. Escolha o documento que traz o conteúdo programático. Às vezes ele vem em um anexo separado.</small></label>
+      <label class="campo">Ou cole o texto<textarea name="texto" rows="8" placeholder="${fac ? "1. Limites&#10;2. Derivadas&#10;3. Integrais" : "LÍNGUA PORTUGUESA: 1 Interpretação de textos. 2 Concordância verbal e nominal..."}">${esc(guardado)}</textarea></label>
+      <p class="erro" role="alert" hidden></p><p id="lendo" class="fraco" role="status"></p>
+      <div class="lado"><button class="bt pri">Ler ${nome}</button><a class="bt leve" href="#/provas/${tipo}">Cancelar</a></div></form>`;
+    const l = leitura, op = Edital.opcoes(l.disciplinas), rotulo = (c) => [c.cargo || c.bloco, c.cargo && op.cargos.some((x) => x !== c && x.cargo === c.cargo) ? c.bloco : ""].filter(Boolean).join(", ");
+    const total = l.disciplinas.length, vale = l.disciplinas.map((d) => discVale(l, op, d));
+    return `<div class="topo"><h1>Confira o que o app encontrou</h1><p class="fraco">${plural(total, "disciplina encontrada", "disciplinas encontradas")}. Corrija o que precisar antes de criar os tópicos.</p></div>
+    <form data-f="criar-edital" class="sec">
+      <section class="cartao"><div class="dois"><label class="campo">Nome<input name="nome" required maxlength="80" value="${esc(l.nome)}" placeholder="${fac ? "Ex.: Cálculo I" : "Ex.: Concurso do TJ"}"></label><label class="campo">Data da prova<input type="date" name="data" value="${esc(l.data || "")}"><small>${l.data ? "Encontrada no documento. Confira." : "Deixe vazio se ainda não souber."}</small></label></div>
+      ${l.info.length ? `<dl class="ficha">${l.info.filter((x) => x.rotulo !== "Data da prova").map((x) => `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}</dd></div>`).join("")}</dl><p class="fraco pq">Lidas pelo app no documento. Confira no edital oficial.</p>` : ""}
+      ${op.cargos.length > 1 || op.niveis.length > 1 ? `<div class="dois">${op.cargos.length > 1 ? `<label class="campo">Seu cargo<select name="cargo" data-c="ed-cargo"><option value="">Escolha o cargo</option>${op.cargos.map((c, i) => `<option value="${i}" ${l.cargo === i ? "selected" : ""}>${esc(rotulo(c))}</option>`).join("")}</select><small>Mostra só as disciplinas dele.</small></label>` : ""}${op.niveis.length > 1 ? `<label class="campo">Escolaridade do cargo<select name="nivel" data-c="ed-nivel"><option value="">Todas</option>${op.niveis.map((n) => `<option ${l.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}</div>` : ""}</section>
+      <section class="sec"><h2>Disciplinas</h2><p class="fraco">Desmarque o que não cai para você. Em cada disciplina, escreva um tópico por linha e comece os subtópicos com um traço.</p>
+      <div class="escolha livre">${l.disciplinas.map((d, i) => `<details data-area="d${i}" data-i="${i}" ${vale[i] === null ? "hidden" : ""} ${total === 1 ? "open" : ""}><summary><input type="checkbox" name="usar" value="${i}" ${vale[i] ? "checked" : ""} aria-label="Usar ${esc(d.nome || "disciplina")}"> <span>${esc(d.nome || "Disciplina")}${d.nivel || (op.cargos.length > 1 && (d.cargo || d.bloco)) ? ` <small class="fraco">${esc([d.nivel, d.cargo || d.bloco].filter(Boolean).join(", "))}</small>` : ""}</span><span class="q num">${plural(d.topicos.length, "tópico", "tópicos")}</span></summary><div class="ops sec"><label class="campo">Disciplina<input name="d${i}" maxlength="90" value="${esc(d.nome)}"></label><label class="campo">Tópicos<textarea name="t${i}" rows="10">${esc(Edital.paraTexto(d.topicos))}</textarea></label></div></details>`).join("")}</div></section>
+      <p class="erro" role="alert" hidden></p><div class="lado"><button class="bt pri">Criar tópicos</button><button type="button" class="bt leve" data-a="ler-outro">Voltar e ler outro</button></div></form>`;
+  }
+  /* true: marcada; false: aparece desmarcada; null: não é deste cargo ou nível. */
+  function discVale(l, op, d) {
+    if (!Edital.vale(d, op.cargos[l.cargo] || (op.cargos.length === 1 ? op.cargos[0] : null), l.nivel)) return null;
+    return !(op.cargos.length > 1 && l.cargo === null && (d.cargo || d.bloco)) && !Edital.duvida(l.disciplinas, d);
+  }
+  function filtrarEdital() {
+    const op = Edital.opcoes(leitura.disciplinas);
+    $$('[data-f="criar-edital"] details[data-i]').forEach((x) => { const v = discVale(leitura, op, leitura.disciplinas[+x.dataset.i]); x.hidden = v === null; $("[name=usar]", x).checked = !!v; });
+  }
+  async function textoDoArquivo(f) {
+    if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") return f.text();
+    const pasta = new URL("bibliotecas/pdfjs/", document.baseURI).href, pdf = await import(pasta + "pdf.min.mjs");
+    pdf.GlobalWorkerOptions.workerSrc = pasta + "pdf.worker.min.mjs";
+    return Edital.lerPdf(new Uint8Array(await f.arrayBuffer()), pdf, (n, t) => { const e = $("#lendo"); if (e) e.textContent = `Lendo a página ${n} de ${t}…`; });
   }
 
   /* ---------- plano ---------- */
@@ -153,22 +241,23 @@
     ${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div><div><a class="bt pri" href="#/plano/novo">Novo objetivo</a></div>` : `<div class="vazio"><h2>Qual é o seu objetivo?</h2><p>Pode ser aprender um assunto, passar em um concurso ou ir bem em uma prova da faculdade.</p><a class="bt pri" href="#/plano/novo">Criar objetivo</a></div>`}`;
   };
   function formMeta(m, q) {
-    const tipo = m?.tipo || (TRILHAS[q.get("tipo")] ? q.get("tipo") : "livre"), tr = TRILHAS[tipo];
+    const ed = Dados.um("editais", m?.edital || q.get("edital") || ""), tipo = m?.tipo || ed?.tipo || (TRILHAS[q.get("tipo")] ? q.get("tipo") : "livre"), tr = TRILHAS[tipo];
     let tops = m?.tops || [], abrir = [];
     if (!m && q.get("sel")) tops = escolhidos();
     else if (!m && q.get("area")) { const a = base().areas.find((x) => x.id === q.get("area")); tops = a ? a.topicos.map((t) => t.id) : []; }
-    else if (!m && tr) tops = base().areas.filter((a) => tr.areas.includes(a.id)).flatMap((a) => a.topicos).filter((t) => base().sit.get(t.id) !== "dominado").map((t) => t.id);
+    else if (!m && ed) tops = areasDoEdital(ed.id).flatMap((a) => a.topicos).filter((t) => base().sit.get(t.id) !== "dominado").map((t) => t.id);
+    else if (!m && tr) tops = base().areas.filter((a) => tr.areas.includes(a.id)).flatMap((a) => a.topicos).filter((t) => t.nivel < 3).filter((t) => base().sit.get(t.id) !== "dominado").map((t) => t.id);
     if (!tr) abrir = [...new Set(tops.map((t) => base().tops.get(t)?.area.id))];
     const dias = m?.dias || [1, 2, 3, 4, 5], nivel = m?.nivel || "basico";
     return `<div class="topo"><a href="#/plano">Plano</a><h1>${m ? "Editar objetivo" : "Novo objetivo"}</h1></div>
-    <form data-f="meta" data-id="${esc(m?.id || "")}" class="cartao">
+    <form data-f="meta" data-id="${esc(m?.id || "")}" data-edital="${esc(ed?.id || "")}" class="cartao">
       <fieldset><legend>Tipo</legend><div class="pilulas">${[["livre", "Aprender um assunto"], ...Object.entries(TRILHAS).map(([k, t]) => [k, t.nome])].map(([k, r]) => `<label><input type="radio" name="tipo" value="${k}" ${tipo === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset>
-      <div class="dois"><label class="campo">Qual é o objetivo?<input name="nome" required maxlength="80" value="${esc(m?.nome || "")}" placeholder="Ex.: Entender arte moderna"></label>
-      <label class="campo">Até quando?<input type="date" name="data" required min="${Plano.somar(hoje(), 1)}" value="${esc(m?.data || Plano.somar(hoje(), 60))}"></label></div>
+      <div class="dois"><label class="campo">Qual é o objetivo?<input name="nome" required maxlength="80" value="${esc(m?.nome || ed?.nome || "")}" placeholder="Ex.: Entender arte moderna"></label>
+      <label class="campo">Até quando?<input type="date" name="data" required min="${Plano.somar(hoje(), 1)}" value="${esc(m?.data || (ed?.data > hoje() ? ed.data : Plano.somar(hoje(), 60)))}"></label></div>
       <fieldset><legend>Quanto você já sabe?</legend><div class="pilulas">${[["zero", "Começo do zero"], ["basico", "Sei o básico"], ["revisao", "Só revisar"]].map(([k, r]) => `<label><input type="radio" name="nivel" value="${k}" ${nivel === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset>
       <fieldset><legend>Em quais dias você estuda?</legend><div class="pilulas">${DIAS.map((d, i) => `<label><input type="checkbox" name="dias" value="${i}" ${dias.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></fieldset>
       <label class="campo" style="max-width:340px">Máximo de minutos por dia<input type="number" name="max" min="15" max="720" step="5" value="${m?.max || ""}" placeholder="Sem limite"><small>Deixe vazio para o app dizer quanto é preciso.</small></label>
-      <fieldset><legend>O que precisa estudar?</legend>${escolha(tops, abrir)}</fieldset>
+      <fieldset><legend>O que precisa estudar?</legend>${tr && !m && !ed && tr.areas.length ? '<p class="fraco">Já marcamos os níveis básico e médio. Marque os outros se quiser ir além.</p>' : ""}${escolha(tops, abrir)}</fieldset>
       <p class="erro" role="alert" hidden></p>
       <div class="lado"><button class="bt pri">${m ? "Salvar mudanças" : "Calcular meu plano"}</button><a class="bt leve" href="#/plano${m ? "/" + esc(m.id) : ""}">Cancelar</a></div></form>`;
   }
@@ -180,7 +269,7 @@
     return `<div class="topo"><a href="#/plano">Plano</a><h1>${esc(m.nome)}</h1><p class="fraco">Prazo: ${dataBr(m.data)}</p></div>
     ${venceu ? `<div class="faixa"><p>O prazo deste objetivo já passou.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Mudar o prazo</a></div>` : p.nec === null ? `<div class="faixa"><p>Não há nenhum dia de estudo antes do prazo.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Mudar dias ou prazo</a></div>` : `
     <section class="cartao"><div class="dados"><div><span class="grande num">${tempo(p.porDia)}</span><span class="fraco">por dia de estudo</span></div><div><span class="grande num">${p.nDias}</span><span class="fraco">${p.nDias === 1 ? "dia de estudo" : "dias de estudo"} até o prazo</span></div><div><span class="grande num">${Math.round(p.total / 60)} h</span><span class="fraco">de estudo ao todo, com revisão</span></div></div>
-    <p class="fraco pq">Conta estimada: ${String(Plano.HORAS[m.nivel]).replace(".", ",")} h por tópico, mais 15% para revisão. Ela muda conforme seus simulados e o que você já estudou.</p></section>
+    <p class="fraco pq">Conta estimada: ${String(Plano.HORAS[m.nivel]).replace(".", ",")} h por tópico básico, com mais tempo nos níveis acima, e 15% para revisão. Ela muda conforme seus simulados, os subtópicos vistos e o que você já estudou.</p></section>
     ${p.cabe ? "" : `<div class="faixa"><p><b>O tempo não basta.</b> ${m.max ? `Seriam necessários ${tempo(p.nec)} por dia, e seu limite é ${tempo(m.max)}. No seu ritmo, você terminaria em ${dataBr(p.termina)}.` : `Seriam necessários ${tempo(p.nec)} por dia. Com 2 horas por dia, você terminaria em ${dataBr(p.termina)}.`} Aumente o prazo ou escolha menos tópicos.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Ajustar</a></div>`}
     <section class="cartao"><h2>Hoje</h2>${blocosHoje(m, p)}</section>
     <section class="cartao"><h2>Próximos dias</h2><div>${grupos.filter((d) => d.dia !== hoje()).map((d) => `<div class="dia"><b>${dataBr(d.dia, { weekday: "short", day: "numeric", month: "short" })}</b><ul>${d.blocos.map((x) => `<li><span>${x.rev ? "Revisão e simulado" : esc(base().tops.get(x.id).nome)}</span><span class="fraco num">${tempo(x.min)}</span></li>`).join("")}</ul></div>`).join("") || '<p class="fraco">Nenhum outro dia antes do prazo.</p>'}</div>${p.agenda.length > 7 ? `<div><button class="bt" data-a="ver-agenda">${verAgenda ? "Mostrar menos" : "Ver a agenda toda"}</button></div>` : ""}</section>`}
@@ -201,7 +290,8 @@
     if (q.get("meta")) tops = Dados.um("metas", q.get("meta"))?.tops || [];
     else if (q.get("sel")) tops = escolhidos();
     else if (q.get("focar")) tops = [...base().sit].filter(([, s]) => s === "focar").map(([i]) => i);
-    else if (TRILHAS[q.get("tipo")]) tops = base().areas.filter((a) => TRILHAS[q.get("tipo")].areas.includes(a.id)).flatMap((a) => a.topicos.map((t) => t.id));
+    else if (q.get("edital")) tops = areasDoEdital(q.get("edital")).flatMap((a) => a.topicos.map((t) => t.id));
+    else if (TRILHAS[q.get("tipo")]) tops = base().areas.filter((a) => TRILHAS[q.get("tipo")].areas.includes(a.id)).flatMap((a) => a.topicos.filter((t) => t.nivel < 3).map((t) => t.id));
     if (tops.length && tops.length < 20) abrir = [...new Set(tops.map((t) => base().tops.get(t)?.area.id))];
     const hist = Dados.todos("simulados").sort((a, b) => b.t - a.t);
     return `<div class="topo"><h1>Simulados</h1><p class="fraco">Escolha os tópicos. No fim, o app mostra o que você já domina e onde precisa focar.</p></div>
@@ -217,9 +307,9 @@
     /* Reveza os tópicos e começa pelas questões nunca feitas e pelas erradas. */
     const peso = (p) => { const r = Dados.um("respostas", p.id); return !r ? 0 : r.ok ? 2 : 1; };
     const filas = embaralhar(tops).map((t) => embaralhar(base().porTop.get(t) || []).sort((a, b) => peso(a) - peso(b))).filter((f) => f.length);
-    const r = [];
-    while (r.length < n && filas.some((f) => f.length)) for (const f of filas) if (f.length && r.length < n) r.push(f.shift());
-    return r;
+    const r = new Set(); // dois tópicos de edital podem usar as mesmas questões
+    while (r.size < n && filas.some((f) => f.length)) for (const f of filas) if (f.length && r.size < n) r.add(f.shift());
+    return [...r];
   }
   function comecar(tops, n, modo, min) {
     const ps = sortear(tops, n);
@@ -427,7 +517,7 @@
     } finally { ocupado = false; }
   }
   const agendar = () => { if (!usuario) return; clearTimeout(espera); espera = setTimeout(() => sincronizar(), 2500); };
-  const digitando = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || $("#janela").open || /^#\/(plano\/novo|caderno\/mapa\/|simulados\/?($|\?)|simulados\/fazer)/.test(location.hash) || location.hash.includes("editar=1");
+  const digitando = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || $("#janela").open || /^#\/(plano\/novo|caderno\/mapa\/|simulados\/?($|\?)|simulados\/fazer|provas\/ler)/.test(location.hash) || location.hash.includes("editar=1");
 
   /* ---------- janelas e avisos ---------- */
   let tAviso;
@@ -449,12 +539,16 @@
 
   /* ---------- ações ---------- */
   const A = {
-    "esc-todos": (e) => marcarCaixas(e, () => true), "esc-nenhum": (e) => marcarCaixas(e, () => false), "esc-faltam": (e) => marcarCaixas(e, (c) => c.dataset.sit !== "dominado"),
-    "sel-todos": (e) => { base().areas.find((a) => a.id === e.dataset.area).topicos.filter((t) => base().sit.get(t.id) !== "dominado").forEach((t) => marcar(t.id, { sel: 1 })); desenhar(true); },
+    "esc-todos": (e) => marcarCaixas(e, () => true), "esc-nenhum": (e) => marcarCaixas(e, () => false), "esc-nivel": (e) => { $$("input[name=top]", e.closest(".grupo")).forEach((c) => (c.checked = true)); contarCaixas(e.closest("details")); }, "esc-faltam": (e) => marcarCaixas(e, (c) => c.dataset.sit !== "dominado"),
+    "sel-todos": (e) => { base().areas.find((a) => a.id === e.dataset.area).topicos.filter((t) => (!+e.dataset.nivel || t.nivel === +e.dataset.nivel) && base().sit.get(t.id) !== "dominado").forEach((t) => marcar(t.id, { sel: 1 })); desenhar(true); },
     "limpar-sel": () => { escolhidos().forEach((id) => marcar(id, { sel: 0 })); desenhar(true); },
     "nova-area": () => janela(`<h2>Criar área</h2><label class="campo">Nome<input name="nome" required maxlength="60"></label><label class="campo">Tópicos<textarea name="t" rows="8" required></textarea><small>Um por linha.</small></label>`, (f) => { const t = linhas(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; ir("#/areas/" + criarArea(f.get("nome"), t).id); }),
-    colar: (e) => { const ementa = e.dataset.tipo === "faculdade"; janela(`<h2>Colar ${ementa ? "ementa" : "edital"}</h2><label class="campo">Nome da disciplina<input name="nome" required maxlength="60"></label><label class="campo">Conteúdos<textarea name="t" rows="9" required></textarea><small>Um tópico por linha ou separados por ponto e vírgula.</small></label>`, (f) => { const t = linhas(f.get("t")); if (!t.length) return "Cole pelo menos um tópico."; const a = criarArea(f.get("nome"), t); ir(`#/plano/novo?tipo=${e.dataset.tipo}&area=${a.id}`); }, { ok: "Criar tópicos" }); },
-    "novo-top": (e) => janela(`<h2>Adicionar tópicos</h2><label class="campo">Tópicos<textarea name="t" rows="5" required></textarea><small>Um por linha.</small></label>`, (f) => { const t = linhas(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; t.forEach((nome) => Dados.por("extras", { area: e.dataset.area, nome })); desenhar(true); }),
+    "ler-outro": () => { leitura = null; desenhar(); },
+    "tirar-edital": (e) => confirmar("Excluir edital?", "As disciplinas e os tópicos dele saem do app e dos seus planos. Os resumos continuam no caderno.", () => { areasDoEdital(e.dataset.id).forEach((a) => Dados.tirar("areas", a.id)); Dados.tirar("editais", e.dataset.id); ir("#/provas"); }, "Excluir"),
+    "sem-ref": (e) => { const a = structuredClone(Dados.um("areas", e.dataset.area)), t = a.topicos.find((x) => x.id === e.dataset.id); delete t.ref; Dados.por("areas", a); desenhar(true); },
+    "novo-top": (e) => { const niveis = !base().areas.find((a) => a.id === e.dataset.area).minha; janela(`<h2>Adicionar tópicos</h2>${niveis ? `<label class="campo">Nível<select name="nivel">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === +e.dataset.nivel ? "selected" : ""}>${NOMES[n]}</option>`).join("")}</select></label>` : ""}<label class="campo">Tópicos<textarea name="t" rows="7" required placeholder="Arte indígena&#10;- Cerâmica marajoara&#10;- Pintura corporal"></textarea><small>Um por linha. Para criar subtópicos, comece a linha com um traço.</small></label>`, (f) => { const t = Edital.deTexto(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; const nivel = +f.get("nivel") || 1; t.forEach((x) => Dados.por("extras", { area: e.dataset.area, nome: x.nome, subs: x.subs, nivel })); avisar(plural(t.length, "tópico adicionado", "tópicos adicionados")); if (niveis && nivel !== +e.dataset.nivel) ir(`#/areas/${e.dataset.area}?n=${nivel}`); else desenhar(true); }, { ok: "Adicionar" }); },
+    "novo-sub": (e) => { const t = base().tops.get(e.dataset.id); janela(`<h2>Adicionar subtópicos</h2><p class="fraco">${esc(t.nome)}</p><label class="campo">Subtópicos<textarea name="t" rows="5" required></textarea><small>Um por linha.</small></label>`, (f) => { const ja = new Set(t.subs.map((x) => slug(x.nome))), ls = linhas(f.get("t")).filter((x) => slug(x) && !ja.has(slug(x))); if (!ls.length) return "Escreva pelo menos um subtópico que ainda não esteja na lista."; ls.forEach((nome) => Dados.por("extras", { area: t.area.id, pai: t.id, nome: nome.slice(0, 160) })); desenhar(true); }, { ok: "Adicionar" }); },
+    "tirar-sub": (e) => { Dados.tirar("extras", e.dataset.id); desenhar(true); },
     "tirar-top": (e) => confirmar("Remover tópico?", "Seus resumos continuam no caderno.", () => { Dados.tirar("extras", e.dataset.id); desenhar(true); }, "Remover"),
     "tirar-area": (e) => confirmar("Remover área?", "A área e os tópicos dela saem dos seus planos. Os resumos continuam no caderno.", () => { Dados.tirar("areas", e.dataset.area); ir("#/areas"); }, "Remover"),
     praticar: (e) => comecar([e.dataset.id], 10, "hora", 0),
@@ -479,7 +573,7 @@
     imprimir: () => print(),
     "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + r.txt], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
     "novo-mapa": () => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id); }, { ok: "Criar mapa" }),
-    "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome, f: a.topicos.map((t) => ({ id: Dados.novoId(), t: t.nome, f: [] })) } }).id); },
+    "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome + (niveisDe(a).length > 1 ? ": " + NOMES[+e.dataset.nivel].toLowerCase() : ""), f: (niveisDe(a).length > 1 ? doNivel(a, +e.dataset.nivel) : a.topicos).slice(0, 40).map((t) => ({ id: Dados.novoId(), t: t.nome, f: t.subs.slice(0, 12).map((x) => ({ id: Dados.novoId(), t: x.nome, f: [] })) })) } }).id); },
     "no-filho": () => novoNo(false), "no-irmao": () => novoNo(true),
     "no-tirar": () => { const tira = () => { let p; mudarMapa((r, { no, pai }) => { pai.f.splice(pai.f.indexOf(no), 1); p = pai.id; }); mp.no = p; $("#no-txt").blur(); pintarMapa(true); }; const n = contar(Mapa.achar(mapaAtual().raiz, mp.no).no) - 1; n ? confirmar("Apagar ramo?", `${plural(n, "ramo ligado", "ramos ligados")} a ele também ${n === 1 ? "some" : "somem"}.`, tira, "Apagar") : tira(); },
     zoom: (e) => (+e.dataset.z ? zoom(+e.dataset.z) : pintarMapa(true)),
@@ -514,12 +608,39 @@
   function mostrarErro(f, t) { const p = $(".erro", f); p.textContent = t; p.hidden = !t; }
 
   const F = {
+    async ler(f, d) {
+      const arq = d.get("arq"), tipo = d.get("tipo") || f.dataset.tipo;
+      let texto = String(d.get("texto") || "").trim(); guardado = texto;
+      if (arq?.size) try { texto = await textoDoArquivo(arq); } catch (e) { console.warn("pdf", e); $("#lendo").textContent = ""; return e.name === "PasswordException" ? "Este PDF tem senha. Abra o arquivo, copie o texto e cole aqui." : "Não consegui abrir este arquivo. Confira se é um PDF ou cole o texto."; }
+      $("#lendo").textContent = "";
+      if (!texto) return "Escolha um arquivo ou cole o texto.";
+      if (arq?.size && texto.replace(/\s/g, "").length < 400) return "Este PDF parece ser uma imagem escaneada, sem texto para ler. Procure outra versão ou cole o conteúdo.";
+      const r = Edital.ler(texto);
+      if (!r.disciplinas.length) return "Não encontrei o conteúdo programático. Ele pode estar em outro anexo. Procure o arquivo certo no site da banca ou cole só essa parte.";
+      const v = (n) => r.info.find((x) => x.rotulo === n)?.valor;
+      leitura = { ...r, tipo, cargo: null, nivel: "", data: r.prova, nome: (tipo === "faculdade" ? r.disciplinas[0].nome : v("Órgão ou instituição") || "").slice(0, 80) };
+      guardado = ""; desenhar();
+    },
+    "criar-edital"(f, d) {
+      const l = leitura, op = Edital.opcoes(l.disciplinas), pede = f.elements.cargo;
+      if (pede && l.cargo === null) return "Escolha o seu cargo.";
+      const escolhidas = $$("details[data-i]:not([hidden]) [name=usar]:checked", f).map((c) => +c.value).map((i) => ({ nome: d.get("d" + i).trim() || d.get("nome").trim(), tops: Edital.deTexto(d.get("t" + i)) })).filter((x) => x.tops.length);
+      if (!escolhidas.length) return "Marque pelo menos uma disciplina com tópicos.";
+      const c = op.cargos[l.cargo] || (op.cargos.length === 1 ? op.cargos[0] : null), data = d.get("data") || null;
+      const info = l.info.filter((x) => x.rotulo !== "Data da prova"); if (data) info.push({ rotulo: "Data da prova", valor: data.split("-").reverse().join("/") });
+      const e = Dados.por("editais", { nome: d.get("nome").trim(), tipo: l.tipo, cargo: c ? c.cargo || c.bloco : "", data, info, t: Date.now() });
+      escolhidas.forEach((x, ordem) => {
+        const b = Edital.areaDe(x.nome), app = b && AREAS.find((a) => a.id === b), liga = app && Edital.ligador(app);
+        Dados.por("areas", { nome: x.nome, edital: e.id, ordem, base: b, topicos: x.tops.map((t, i) => { const ref = liga?.(t), o = { id: Dados.novoId() + i.toString(36) + Math.random().toString(36).slice(2, 5), nome: t.nome, subs: t.subs }; if (ref) o.ref = ref; return o; }) });
+      });
+      leitura = null; ir("#/provas/edital/" + e.id); avisar(plural(escolhidas.reduce((s, x) => s + x.tops.length, 0), "tópico criado", "tópicos criados"));
+    },
     meta(f, d) {
       const tops = d.getAll("top"), dias = d.getAll("dias").map(Number);
       if (!dias.length) return "Escolha pelo menos um dia da semana.";
       if (!tops.length) return "Escolha pelo menos um tópico.";
       const antes = Dados.um("metas", f.dataset.id);
-      const m = Dados.por("metas", { ...(antes || { criada: hoje() }), nome: d.get("nome").trim(), tipo: d.get("tipo"), data: d.get("data"), nivel: d.get("nivel"), dias, max: +d.get("max") || null, tops });
+      const m = Dados.por("metas", { ...(antes || { criada: hoje() }), nome: d.get("nome").trim(), tipo: d.get("tipo"), data: d.get("data"), nivel: d.get("nivel"), dias, max: +d.get("max") || null, tops, edital: f.dataset.edital || null });
       if (!antes) escolhidos().filter((t) => tops.includes(t)).forEach((t) => marcar(t, { sel: 0 }));
       verAgenda = false; ir("#/plano/" + m.id);
     },
@@ -545,6 +666,9 @@
   document.addEventListener("change", (e) => {
     const t = e.target, c = t.dataset.c;
     if (t.name === "top" && t.closest(".escolha")) contarCaixas(t.closest("details"));
+    if (c === "sub") { const id = t.dataset.id; t.checked ? Dados.por("subs", { id }) : Dados.tirar("subs", id); desenhar(true); }
+    if (c === "ed-cargo") { const er = $(".erro", t.form); if (er) er.textContent = ""; leitura.cargo = t.value === "" ? null : +t.value; filtrarEdital(); }
+    if (c === "ed-nivel") { leitura.nivel = t.value; filtrarEdital(); }
     if (c === "agora") { marcar(t.dataset.id, { sel: t.checked ? 1 : 0 }); desenhar(true); }
     if (c === "st") { marcar(t.dataset.id, { st: t.value }); desenhar(true); if (t.value === "dominado" && base().sit.get(t.dataset.id) === "focar") avisar("O simulado ainda mostra dificuldade neste tópico"); }
     if (t.id === "arq" && t.files[0]) t.files[0].text().then((x) => { Dados.importar(x); desenhar(true); avisar("Cópia recuperada"); }).catch(() => avisar("Este arquivo não é uma cópia da Trilha"));
@@ -583,7 +707,7 @@
   Dados.quandoMudar(() => { cache = null; agendar(); });
   Dados.quandoEncher(() => avisar("Este aparelho está sem espaço para salvar"));
   Dados.abrir("local"); prova = lerProva();
-  addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); desenhar(); });
+  addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; desenhar(); });
   addEventListener("online", () => sincronizar(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(true); else if (Dados.sujas.size) sincronizar(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => pintarMapa());

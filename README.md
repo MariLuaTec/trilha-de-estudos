@@ -4,9 +4,9 @@ Aplicativo gratuito, em português, para organizar os estudos. Funciona no naveg
 
 ## O que ele faz
 
-- **Áreas:** 16 áreas e 128 tópicos. Mostra o que falta estudar e indica plataformas gratuitas. Você também pode criar as suas áreas e tópicos.
-- **Provas:** concurso, vestibular e Enem, e prova de faculdade. Cole um edital ou uma ementa e o app cria os tópicos.
-- **Simulados:** 384 questões próprias, com explicação, e você pode adicionar as suas. O resultado mostra o que já domina e onde focar.
+- **Áreas:** 16 áreas, 416 tópicos e quase 3 mil subtópicos, em cinco níveis: básico, médio, avançado, mestre e doutor. Mostra o que falta estudar e indica plataformas gratuitas. Você também pode criar áreas e adicionar tópicos e subtópicos às que já existem.
+- **Provas:** concurso, vestibular e Enem, e prova de faculdade. Envie o PDF do edital ou cole o texto, e o app encontra datas, cargos e disciplinas e cria os tópicos. A leitura acontece no aparelho e o arquivo não é enviado. PDF escaneado, só com imagens, não funciona. Confira sempre os dados no edital oficial.
+- **Simulados:** 1.248 questões próprias, com explicação, e você pode adicionar as suas. O resultado mostra o que já domina e onde focar.
 - **Plano:** informe o objetivo e o prazo, e o app calcula o tempo de estudo por dia e monta a agenda.
 - **Caderno:** resumos e mapas mentais.
 - **Conta:** login com Google ou e-mail e sincronização entre aparelhos.
@@ -45,4 +45,4 @@ npm run testar
 npm run montar   # gera js/nuvem.js a partir de ferramentas/nuvem.src.js
 ```
 
-Para adicionar conteúdo, veja [CONTRIBUINDO.md](CONTRIBUINDO.md). A fonte Overpass usa a licença [OFL](fontes/OFL-Overpass.txt).
+Para adicionar conteúdo, veja [CONTRIBUINDO.md](CONTRIBUINDO.md). A fonte Overpass usa a licença [OFL](fontes/OFL-Overpass.txt). A leitura de PDF usa o [pdf.js](https://mozilla.github.io/pdf.js/), com licença [Apache 2.0](bibliotecas/pdfjs/LICENSE).

@@ -1,9 +1,10 @@
+/* O leitor de PDF, em bibliotecas/, é grande e só fica guardado depois do primeiro uso. */
 /* Deixa o app abrir sem internet. Busca a versão nova primeiro e usa a cópia guardada se a rede falhar. */
-const CACHE = "trilha-v3";
+const CACHE = "trilha-v4";
 const ARQUIVOS = ["./", "index.html", "css/estilo.css", "manifest.webmanifest", "icones/icone.svg", "icones/icone-192.png",
   "fontes/overpass-latin-wght-normal.woff2", "fontes/overpass-latin-ext-wght-normal.woff2",
-  "js/conteudo/humanas-1.js", "js/conteudo/humanas-2.js", "js/conteudo/exatas.js", "js/conteudo/concursos.js",
-  "js/areas.js", "js/dados.js", "js/plano.js", "js/mapa.js", "js/firebase-config.js", "js/nuvem.js", "js/app.js"];
+  "js/conteudo/administrativo.js", "js/conteudo/artes.js", "js/conteudo/biologia.js", "js/conteudo/constitucional.js", "js/conteudo/filosofia.js", "js/conteudo/fisica.js", "js/conteudo/geografia.js", "js/conteudo/historia.js", "js/conteudo/informatica.js", "js/conteudo/literatura.js", "js/conteudo/matematica.js", "js/conteudo/portugues.js", "js/conteudo/quimica.js", "js/conteudo/raciocinio.js", "js/conteudo/religioes.js", "js/conteudo/sociologia.js",
+  "js/areas.js", "js/dados.js", "js/plano.js", "js/mapa.js", "js/edital.js", "js/firebase-config.js", "js/nuvem.js", "js/app.js"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("trilha-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
