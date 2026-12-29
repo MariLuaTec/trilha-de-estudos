@@ -112,15 +112,15 @@
     return `<div class="topo"><h1>Estudo de hoje</h1><p class="fraco">${dia[0].toUpperCase() + dia.slice(1)}${sem ? ". Você estudou " + tempo(sem) + " nos últimos 7 dias" : ""}.</p></div>
     ${ms.length ? ms.map((m) => { const p = planoDe(m); return `<section class="cartao"><div class="lado entre"><h2>${esc(m.nome)}</h2><a href="#/plano/${esc(m.id)}">Ver plano completo</a></div><p class="fraco">${tempo(p.porDia)} por dia até ${dataBr(m.data)}</p>${blocosHoje(m, p)}</section>`; }).join("")
       : `<section class="vazio"><h2>Você ainda não tem um plano</h2><p>Diga o que quer aprender e até quando. O app calcula quanto estudar por dia e monta a agenda.</p><div class="lado"><a class="bt pri" href="#/plano/novo">Criar meu plano</a><a class="bt" href="#/areas">Ver os tópicos primeiro</a></div></section>`}
-    ${focar.length ? `<section class="sec"><h2>Onde focar mais</h2><div class="cartao"><div>${focar.slice(0, 6).map((id) => `<div class="bloco">${topicoLinha(id)}<span class="fraco num">${b.des.get(id).ok} de ${b.des.get(id).n} certas</span></div>`).join("")}</div><div><a class="bt" href="#/simulados?focar=1">Praticar estes tópicos</a></div></div></section>` : ""}
+    ${focar.length ? `<section class="sec"><div class="lado entre"><h2>Onde focar mais</h2><a class="bt" href="#/simulados?focar=1">Praticar estes tópicos</a></div><div class="cartao"><div>${focar.slice(0, 6).map((id) => `<div class="bloco">${topicoLinha(id)}<span class="fraco num">${b.des.get(id).ok} de ${b.des.get(id).n} certas</span></div>`).join("")}</div></div></section>` : ""}
     <section class="sec"><div class="lado entre"><h2>${mexidas.length ? "Suas áreas" : "Escolha por onde começar"}</h2><a href="#/areas">Todas as áreas</a></div><div class="grade">${(mexidas.length ? mexidas : b.areas).slice(0, 6).map(cartaoArea).join("")}</div></section>`;
   };
 
   T.areas = (id, q) => {
     if (id) return telaArea(id, q);
-    return `<div class="topo"><h1>Áreas de estudo</h1><p class="fraco">Escolha uma área para ver tudo o que falta estudar e onde aprender de graça.</p></div>
+    return `<div class="topo"><h1>Áreas de estudo</h1><p class="fraco">Escolha uma área para ver tudo o que falta estudar e onde aprender de graça.</p>
+    <div class="lado"><button class="bt" data-a="nova-area">Criar uma área minha</button><a class="bt" href="#/provas/ler">Adicionar edital</a></div></div>
     <div class="grade">${base().areas.filter((a) => !a.edital).map(cartaoArea).join("")}</div>
-    <div class="lado"><button class="bt" data-a="nova-area">Criar uma área minha</button><a class="bt" href="#/provas/ler">Adicionar edital</a></div>
     ${Dados.todos("editais").map((e) => `<section class="sec"><div class="lado entre"><h2>${esc(e.nome)}</h2><a href="#/provas/edital/${esc(e.id)}">Ver edital</a></div><div class="grade">${areasDoEdital(e.id).map(cartaoArea).join("")}</div></section>`).join("")}`;
   };
   const areasDoEdital = (id) => base().areas.filter((a) => a.edital === id);
@@ -133,7 +133,8 @@
     const lista = tops.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
     const sel = new Set(escolhidos()), n = contagem(a), end = (k, f) => `#/areas/${esc(id)}?n=${k}${f === "todos" ? "" : "&so=" + f}`;
     return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
-    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button><button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button></div></div>
+    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button><button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? "disciplina" : "área"}</button>` : ""}</div></div>
+    ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}
     ${varios ? `<nav class="niveis" aria-label="Nível" style="--cor:${a.cor}">${ns.map((k) => { const ts = doNivel(a, k), d = ts.filter((t) => b.sit.get(t.id) === "dominado").length; return `<a href="${end(k, so)}" ${k === nv ? 'aria-current="true"' : ""}><span class="pt ${resumoSit(ts)}" aria-hidden="true"></span><b>${NOMES[k]}</b><small class="num">${d} de ${ts.length}</small></a>`; }).join("")}</nav>` : ""}
     <section class="sec"><div class="lado entre"><div><h2>${varios ? "Tópicos do nível " + NOMES[nv].toLowerCase() : "Tópicos"}</h2>${varios ? `<p class="fraco">${NIVEIS[nv][1]}.</p>` : ""}</div><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="${end(nv, k)}">${r}</a>`).join("")}</div></div>
     ${lista.length ? `<div class="lado"><button class="bt leve" data-a="sel-todos" data-area="${esc(id)}" data-nivel="${varios ? nv : 0}">Escolher todos os que faltam${varios ? " neste nível" : ""}</button></div><ul class="linha" style="--cor:${a.cor}">${lista.map((t) => {
@@ -143,18 +144,16 @@
         <label class="agora"><input type="checkbox" data-c="agora" data-id="${esc(t.id)}" ${sel.has(t.id) ? "checked" : ""}> Estudar agora</label>
         <select data-c="st" data-id="${esc(t.id)}" aria-label="Situação de ${esc(t.nome)}">${[["falta", "Falta estudar"], ["estudando", "Estudando"], ["dominado", "Já sei"]].map(([k, r]) => `<option value="${k}" ${st === k ? "selected" : ""} ${k === "falta" && v ? "disabled" : ""}>${r}</option>`).join("")}</select></div>
         <details ${aberto === t.id ? "open" : ""}><summary>${t.subs.length ? `${plural(t.subs.length, "subtópico", "subtópicos")}${v ? ", " + plural(v, "visto", "vistos") : ""}, e onde estudar` : "Onde estudar"}</summary><div class="sec">
+        <div class="lado">${nq ? `<button class="bt" data-a="praticar" data-id="${esc(t.id)}">Praticar</button>` : ""}<button class="bt" data-a="novo-sub" data-id="${esc(t.id)}">Adicionar subtópico</button><button class="bt" data-a="nova-perg" data-id="${esc(t.id)}">Criar questões</button><button class="bt" data-a="novo-resumo" data-id="${esc(t.id)}">Escrever resumo</button>${t.meu ? `<button class="bt mal" data-a="tirar-top" data-id="${esc(t.id)}">Remover tópico</button>` : ""}</div>
         ${t.subs.length ? `<ul class="subs">${t.subs.map((x) => `<li><label class="marcar"><input type="checkbox" data-c="sub" data-id="${esc(x.id)}" ${Dados.um("subs", x.id) ? "checked" : ""}> <span>${esc(x.nome)}</span></label><a href="${esc(yt(x.nome + " " + (x.nome.length > 40 ? "" : t.nome.length < 60 ? t.nome : a.nome)))}" target="_blank" rel="noopener" aria-label="Aulas sobre ${esc(x.nome)}">Aulas</a>${x.extra ? `<button class="bt leve" data-a="tirar-sub" data-id="${esc(x.extra)}" aria-label="Remover ${esc(x.nome)}">Remover</button>` : ""}</li>`).join("")}</ul><p class="fraco pq">Marque o que você já estudou.</p>` : ""}
-        <div><button class="bt leve" data-a="novo-sub" data-id="${esc(t.id)}">Adicionar subtópico</button></div>
         ${links([["Videoaulas no YouTube", yt(a.nome + " " + t.nome), "Busca por este tópico"], ["Wikipédia", "https://pt.wikipedia.org/w/index.php?search=" + encodeURIComponent(t.nome.replace(/:.*/, "")), "Leitura de apoio"], ...(t.nivel > 2 ? [["Google Acadêmico", "https://scholar.google.com.br/scholar?hl=pt-BR&q=" + encodeURIComponent(t.nome + " " + a.nome), "Artigos e teses"], ["Teses e dissertações", "https://bdtd.ibict.br/vufind/Search/Results?lookfor=" + encodeURIComponent(t.nome), "Biblioteca digital do Ibict"]] : []), ...a.links.slice(0, 2)])}
         ${ref ? `<p class="fraco">Parecido com <a href="#/areas/${esc(ref.area.id)}?t=${esc(ref.id)}">${esc(ref.nome)}</a>, em ${esc(ref.area.nome)}. As questões vêm de lá. <button class="bt leve" data-a="sem-ref" data-area="${esc(id)}" data-id="${esc(t.id)}">Não é este assunto</button></p>` : ""}
         <p class="fraco">${d.n ? `Você acertou ${d.ok} de ${d.n} questões deste tópico.` : nq ? `Há ${plural(nq, "questão", "questões")} para praticar.` : "Ainda não há questões deste tópico. Você pode criar as suas."}</p>
-        <div class="lado">${nq ? `<button class="bt" data-a="praticar" data-id="${esc(t.id)}">Praticar</button>` : ""}<button class="bt" data-a="nova-perg" data-id="${esc(t.id)}">Criar questões</button><button class="bt" data-a="novo-resumo" data-id="${esc(t.id)}">Escrever resumo</button>${t.meu ? `<button class="bt mal" data-a="tirar-top" data-id="${esc(t.id)}">Remover tópico</button>` : ""}</div>
         ${notas.length ? `<p>Resumos: ${notas.map((r) => `<a href="#/caderno/resumo/${esc(r.id)}">${esc(r.titulo || "Sem título")}</a>`).join(", ")}</p>` : ""}</div></details></li>`;
     }).join("")}</ul>` : `<div class="vazio"><p>${so === "faltam" ? "Nada falta por aqui." : "Nenhum tópico dominado ainda. Acerte 80% das questões de um tópico, com pelo menos 3 respondidas, e ele aparece aqui."}</p></div>`}</section>
     ${a.links.length ? `<section class="cartao"><h2>Plataformas para estudar</h2>${links(a.links)}</section>` : ""}
     ${a.fontes?.length ? `<details><summary>De onde vieram os tópicos</summary><div class="sec"><p class="fraco">Os tópicos se apoiam nestas grades, ementas e editais. Os níveis mestre e doutor são uma introdução aos temas, não o programa de um curso.</p>${links(a.fontes.map(([t, u]) => [t, u, "Documento oficial ou material de preparação"]))}</div></details>` : ""}
-    ${a.minha ? `<div class="lado"><button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? "disciplina" : "área"}</button></div>` : ""}
-    ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}`;
+`;
   }
   const naoAchei = (t, h, r) => `<div class="vazio"><h1>${t}</h1><a class="bt" href="${h}">${r}</a></div>`;
 
@@ -167,9 +166,9 @@
     const as = tr.areas.map((id) => base().areas.find((a) => a.id === id));
     return `<div class="topo"><h1>Provas</h1><p class="fraco">${tr.desc}</p></div>
     <div class="abas">${Object.entries(TRILHAS).map(([k, t]) => `<a class="bt ${k === tipo ? "pri" : ""}" ${k === tipo ? 'aria-current="true"' : ""} href="#/provas/${k}">${t.nome}</a>`).join("")}</div>
+    <div class="sec"><div class="lado"><a class="bt" href="#/provas/ler?tipo=${tipo}">Adicionar ${tr.cola}</a><a class="bt" href="#/plano/novo?tipo=${tipo}">Cadastrar prova e montar plano</a></div><p class="fraco pq">Envie o PDF ou cole o texto. O app encontra as disciplinas e cria os tópicos e subtópicos.</p></div>
     ${eds.length ? `<section class="sec"><h2>${tipo === "faculdade" ? "Minhas ementas" : "Meus editais"}</h2><div class="grade">${eds.map(cartaoEdital).join("")}</div></section>` : ""}
-    <section class="sec"><h2>Minhas provas</h2>${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div>` : `<p class="fraco">Nenhuma prova cadastrada aqui.</p>`}
-    <div class="lado"><a class="bt pri" href="#/provas/ler?tipo=${tipo}">Adicionar ${tr.cola}</a><a class="bt" href="#/plano/novo?tipo=${tipo}">Cadastrar prova e montar plano</a></div><p class="fraco pq">Envie o PDF ou cole o texto. O app encontra as disciplinas e cria os tópicos e subtópicos.</p></section>
+    <section class="sec"><h2>Minhas provas</h2>${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div>` : `<p class="fraco">Nenhuma prova cadastrada aqui.</p>`}</section>
     ${as.length ? `<section class="sec"><div class="lado entre"><h2>Disciplinas mais comuns</h2><a href="#/simulados?tipo=${tipo}">Simulado com todas</a></div><div class="grade">${as.map(cartaoArea).join("")}</div>${tipo === "concurso" ? '<p class="fraco">Cada concurso tem seu edital. Confira nele as disciplinas e os conteúdos cobrados.</p>' : ""}</section>` : ""}
     <section class="cartao"><h2>Provas anteriores e cursos</h2>${links(tr.links)}</section>`;
   };
@@ -189,32 +188,30 @@
     const as = areasDoEdital(id), ts = as.flatMap((a) => a.topicos), falta = ts.filter((t) => base().sit.get(t.id) !== "dominado").length;
     const ms = Dados.todos("metas").filter((m) => m.edital === id);
     return `<div class="topo"><a href="#/provas/${esc(e.tipo)}">Provas</a><h1>${esc(e.nome)}</h1>${e.cargo ? `<p>${esc(e.cargo)}</p>` : ""}<p class="fraco">Faltam ${falta} de ${plural(ts.length, "tópico", "tópicos")}.</p>
-    <div class="lado"><a class="bt pri" href="#/plano/novo?edital=${esc(id)}">Montar plano</a><a class="bt" href="#/simulados?edital=${esc(id)}">Fazer simulado</a></div></div>
+    <div class="lado"><a class="bt pri" href="#/plano/novo?edital=${esc(id)}">Montar plano</a><a class="bt" href="#/simulados?edital=${esc(id)}">Fazer simulado</a><button class="bt mal" data-a="tirar-edital" data-id="${esc(id)}">Excluir edital</button></div></div>
     ${e.info.length ? `<section class="cartao"><h2>Informações do edital</h2><dl class="ficha">${e.info.map((x) => `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}</dd></div>`).join("")}</dl><p class="fraco pq">Lidas pelo app no documento. Confira datas e valores no edital oficial e nas retificações.</p></section>` : ""}
     ${ms.length ? `<section class="sec"><h2>Planos</h2><div class="grade">${ms.map(cartaoMeta).join("")}</div></section>` : ""}
-    <section class="sec"><h2>Disciplinas</h2><div class="grade">${as.map(cartaoArea).join("")}</div></section>
-    <div><button class="bt mal" data-a="tirar-edital" data-id="${esc(id)}">Excluir edital</button></div>`;
+    <section class="sec"><h2>Disciplinas</h2><div class="grade">${as.map(cartaoArea).join("")}</div></section>`;
   }
   let leitura = null, guardado = "";
   function telaLer(q) {
     const tipo = TRILHAS[q.get("tipo")] ? q.get("tipo") : leitura?.tipo || "concurso", fac = tipo === "faculdade", nome = fac ? "ementa" : "edital";
     if (!leitura) return `<div class="topo"><a href="#/provas/${tipo}">Provas</a><h1>Adicionar ${nome}</h1><p class="fraco">O app lê o documento neste aparelho, encontra as disciplinas e cria os tópicos. O arquivo não é enviado a ninguém.</p></div>
       <form data-f="ler" data-tipo="${tipo}" class="cartao">
+      <div class="acoes"><div class="lado"><button class="bt pri">Ler ${nome}</button><a class="bt leve" href="#/provas/${tipo}">Cancelar</a></div><p class="erro" role="alert" hidden></p><p id="lendo" class="fraco" role="status"></p></div>
       ${fac ? "" : `<fieldset><legend>É para</legend><div class="pilulas">${["concurso", "vestibular"].map((k) => `<label><input type="radio" name="tipo" value="${k}" ${k === tipo ? "checked" : ""}><span>${TRILHAS[k].nome}</span></label>`).join("")}</div></fieldset>`}
       <label class="campo">Arquivo do ${nome}<input type="file" name="arq" accept=".pdf,.txt,application/pdf,text/plain"><small>PDF ou texto. Escolha o documento que traz o conteúdo programático. Às vezes ele vem em um anexo separado.</small></label>
-      <label class="campo">Ou cole o texto<textarea name="texto" rows="8" placeholder="${fac ? "1. Limites&#10;2. Derivadas&#10;3. Integrais" : "LÍNGUA PORTUGUESA: 1 Interpretação de textos. 2 Concordância verbal e nominal..."}">${esc(guardado)}</textarea></label>
-      <p class="erro" role="alert" hidden></p><p id="lendo" class="fraco" role="status"></p>
-      <div class="lado"><button class="bt pri">Ler ${nome}</button><a class="bt leve" href="#/provas/${tipo}">Cancelar</a></div></form>`;
+      <label class="campo">Ou cole o texto<textarea name="texto" rows="8" placeholder="${fac ? "1. Limites&#10;2. Derivadas&#10;3. Integrais" : "LÍNGUA PORTUGUESA: 1 Interpretação de textos. 2 Concordância verbal e nominal..."}">${esc(guardado)}</textarea></label></form>`;
     const l = leitura, op = Edital.opcoes(l.disciplinas), rotulo = (c) => [c.cargo || c.bloco, c.cargo && op.cargos.some((x) => x !== c && x.cargo === c.cargo) ? c.bloco : ""].filter(Boolean).join(", ");
     const total = l.disciplinas.length, vale = l.disciplinas.map((d) => discVale(l, op, d));
     return `<div class="topo"><h1>Confira o que o app encontrou</h1><p class="fraco">${plural(total, "disciplina encontrada", "disciplinas encontradas")}. Corrija o que precisar antes de criar os tópicos.</p></div>
     <form data-f="criar-edital" class="sec">
+      <div class="acoes"><div class="lado"><button class="bt pri">Criar tópicos</button><button type="button" class="bt leve" data-a="ler-outro">Voltar e ler outro</button></div><p class="erro" role="alert" hidden></p></div>
       <section class="cartao"><div class="dois"><label class="campo">Nome<input name="nome" required maxlength="80" value="${esc(l.nome)}" placeholder="${fac ? "Ex.: Cálculo I" : "Ex.: Concurso do TJ"}"></label><label class="campo">Data da prova<input type="date" name="data" value="${esc(l.data || "")}"><small>${l.data ? "Encontrada no documento. Confira." : "Deixe vazio se ainda não souber."}</small></label></div>
       ${l.info.length ? `<dl class="ficha">${l.info.filter((x) => x.rotulo !== "Data da prova").map((x) => `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}</dd></div>`).join("")}</dl><p class="fraco pq">Lidas pelo app no documento. Confira no edital oficial.</p>` : ""}
       ${op.cargos.length > 1 || op.niveis.length > 1 ? `<div class="dois">${op.cargos.length > 1 ? `<label class="campo">Seu cargo<select name="cargo" data-c="ed-cargo"><option value="">Escolha o cargo</option>${op.cargos.map((c, i) => `<option value="${i}" ${l.cargo === i ? "selected" : ""}>${esc(rotulo(c))}</option>`).join("")}</select><small>Mostra só as disciplinas dele.</small></label>` : ""}${op.niveis.length > 1 ? `<label class="campo">Escolaridade do cargo<select name="nivel" data-c="ed-nivel"><option value="">Todas</option>${op.niveis.map((n) => `<option ${l.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}</div>` : ""}</section>
       <section class="sec"><h2>Disciplinas</h2><p class="fraco">Desmarque o que não cai para você. Em cada disciplina, escreva um tópico por linha e comece os subtópicos com um traço.</p>
-      <div class="escolha livre">${l.disciplinas.map((d, i) => `<details data-area="d${i}" data-i="${i}" ${vale[i] === null ? "hidden" : ""} ${total === 1 ? "open" : ""}><summary><input type="checkbox" name="usar" value="${i}" ${vale[i] ? "checked" : ""} aria-label="Usar ${esc(d.nome || "disciplina")}"> <span>${esc(d.nome || "Disciplina")}${d.nivel || (op.cargos.length > 1 && (d.cargo || d.bloco)) ? ` <small class="fraco">${esc([d.nivel, d.cargo || d.bloco].filter(Boolean).join(", "))}</small>` : ""}</span><span class="q num">${plural(d.topicos.length, "tópico", "tópicos")}</span></summary><div class="ops sec"><label class="campo">Disciplina<input name="d${i}" maxlength="90" value="${esc(d.nome)}"></label><label class="campo">Tópicos<textarea name="t${i}" rows="10">${esc(Edital.paraTexto(d.topicos))}</textarea></label></div></details>`).join("")}</div></section>
-      <p class="erro" role="alert" hidden></p><div class="lado"><button class="bt pri">Criar tópicos</button><button type="button" class="bt leve" data-a="ler-outro">Voltar e ler outro</button></div></form>`;
+      <div class="escolha livre">${l.disciplinas.map((d, i) => `<details data-area="d${i}" data-i="${i}" ${vale[i] === null ? "hidden" : ""} ${total === 1 ? "open" : ""}><summary><input type="checkbox" name="usar" value="${i}" ${vale[i] ? "checked" : ""} aria-label="Usar ${esc(d.nome || "disciplina")}"> <span>${esc(d.nome || "Disciplina")}${d.nivel || (op.cargos.length > 1 && (d.cargo || d.bloco)) ? ` <small class="fraco">${esc([d.nivel, d.cargo || d.bloco].filter(Boolean).join(", "))}</small>` : ""}</span><span class="q num">${plural(d.topicos.length, "tópico", "tópicos")}</span></summary><div class="ops sec"><label class="campo">Disciplina<input name="d${i}" maxlength="90" value="${esc(d.nome)}"></label><label class="campo">Tópicos<textarea name="t${i}" rows="10">${esc(Edital.paraTexto(d.topicos))}</textarea></label></div></details>`).join("")}</div></section></form>`;
   }
   /* true: marcada; false: aparece desmarcada; null: não é deste cargo ou nível. */
   function discVale(l, op, d) {
@@ -237,8 +234,8 @@
     if (id === "novo") return formMeta(null, q);
     if (id) { const m = Dados.um("metas", id); return !m ? naoAchei("Esse plano não existe mais.", "#/plano", "Ver meus planos") : q.get("editar") ? formMeta(m, q) : telaMeta(m); }
     const ms = Dados.todos("metas").sort((a, b) => a.data.localeCompare(b.data));
-    return `<div class="topo"><h1>Plano de estudo</h1><p class="fraco">Cada objetivo vira uma agenda com o tempo de estudo de cada dia.</p></div>
-    ${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div><div><a class="bt pri" href="#/plano/novo">Novo objetivo</a></div>` : `<div class="vazio"><h2>Qual é o seu objetivo?</h2><p>Pode ser aprender um assunto, passar em um concurso ou ir bem em uma prova da faculdade.</p><a class="bt pri" href="#/plano/novo">Criar objetivo</a></div>`}`;
+    return `<div class="topo"><h1>Plano de estudo</h1><p class="fraco">Cada objetivo vira uma agenda com o tempo de estudo de cada dia.</p>${ms.length ? '<div class="lado"><a class="bt pri" href="#/plano/novo">Novo objetivo</a></div>' : ""}</div>
+    ${ms.length ? `<div class="grade">${ms.map(cartaoMeta).join("")}</div>` : `<div class="vazio"><h2>Qual é o seu objetivo?</h2><p>Pode ser aprender um assunto, passar em um concurso ou ir bem em uma prova da faculdade.</p><a class="bt pri" href="#/plano/novo">Criar objetivo</a></div>`}`;
   };
   function formMeta(m, q) {
     const ed = Dados.um("editais", m?.edital || q.get("edital") || ""), tipo = m?.tipo || ed?.tipo || (TRILHAS[q.get("tipo")] ? q.get("tipo") : "livre"), tr = TRILHAS[tipo];
@@ -251,30 +248,29 @@
     const dias = m?.dias || [1, 2, 3, 4, 5], nivel = m?.nivel || "basico";
     return `<div class="topo"><a href="#/plano">Plano</a><h1>${m ? "Editar objetivo" : "Novo objetivo"}</h1></div>
     <form data-f="meta" data-id="${esc(m?.id || "")}" data-edital="${esc(ed?.id || "")}" class="cartao">
+      <div class="acoes"><div class="lado"><button class="bt pri">${m ? "Salvar mudanças" : "Calcular meu plano"}</button><a class="bt leve" href="#/plano${m ? "/" + esc(m.id) : ""}">Cancelar</a></div><p class="erro" role="alert" hidden></p></div>
       <fieldset><legend>Tipo</legend><div class="pilulas">${[["livre", "Aprender um assunto"], ...Object.entries(TRILHAS).map(([k, t]) => [k, t.nome])].map(([k, r]) => `<label><input type="radio" name="tipo" value="${k}" ${tipo === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset>
       <div class="dois"><label class="campo">Qual é o objetivo?<input name="nome" required maxlength="80" value="${esc(m?.nome || ed?.nome || "")}" placeholder="Ex.: Entender arte moderna"></label>
       <label class="campo">Até quando?<input type="date" name="data" required min="${Plano.somar(hoje(), 1)}" value="${esc(m?.data || (ed?.data > hoje() ? ed.data : Plano.somar(hoje(), 60)))}"></label></div>
       <fieldset><legend>Quanto você já sabe?</legend><div class="pilulas">${[["zero", "Começo do zero"], ["basico", "Sei o básico"], ["revisao", "Só revisar"]].map(([k, r]) => `<label><input type="radio" name="nivel" value="${k}" ${nivel === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset>
       <fieldset><legend>Em quais dias você estuda?</legend><div class="pilulas">${DIAS.map((d, i) => `<label><input type="checkbox" name="dias" value="${i}" ${dias.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></fieldset>
       <label class="campo" style="max-width:340px">Máximo de minutos por dia<input type="number" name="max" min="15" max="720" step="5" value="${m?.max || ""}" placeholder="Sem limite"><small>Deixe vazio para o app dizer quanto é preciso.</small></label>
-      <fieldset><legend>O que precisa estudar?</legend>${tr && !m && !ed && tr.areas.length ? '<p class="fraco">Já marcamos os níveis básico e médio. Marque os outros se quiser ir além.</p>' : ""}${escolha(tops, abrir)}</fieldset>
-      <p class="erro" role="alert" hidden></p>
-      <div class="lado"><button class="bt pri">${m ? "Salvar mudanças" : "Calcular meu plano"}</button><a class="bt leve" href="#/plano${m ? "/" + esc(m.id) : ""}">Cancelar</a></div></form>`;
+      <fieldset><legend>O que precisa estudar?</legend>${tr && !m && !ed && tr.areas.length ? '<p class="fraco">Já marcamos os níveis básico e médio. Marque os outros se quiser ir além.</p>' : ""}${escolha(tops, abrir)}</fieldset></form>`;
   }
   let verAgenda = false;
   function telaMeta(m) {
     const p = planoDe(m), venceu = m.data <= hoje();
     const grupos = verAgenda ? p.agenda : p.agenda.slice(0, 7);
     const areasUsadas = base().areas.map((a) => ({ a, t: a.topicos.filter((t) => m.tops.includes(t.id)) })).filter((x) => x.t.length);
-    return `<div class="topo"><a href="#/plano">Plano</a><h1>${esc(m.nome)}</h1><p class="fraco">Prazo: ${dataBr(m.data)}</p></div>
+    return `<div class="topo"><a href="#/plano">Plano</a><h1>${esc(m.nome)}</h1><p class="fraco">Prazo: ${dataBr(m.data)}</p>
+    <div class="lado"><a class="bt" href="#/simulados?meta=${esc(m.id)}">Fazer simulado</a><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Editar</a><button class="bt mal" data-a="tirar-meta" data-id="${esc(m.id)}">Excluir</button></div></div>
     ${venceu ? `<div class="faixa"><p>O prazo deste objetivo já passou.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Mudar o prazo</a></div>` : p.nec === null ? `<div class="faixa"><p>Não há nenhum dia de estudo antes do prazo.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Mudar dias ou prazo</a></div>` : `
     <section class="cartao"><div class="dados"><div><span class="grande num">${tempo(p.porDia)}</span><span class="fraco">por dia de estudo</span></div><div><span class="grande num">${p.nDias}</span><span class="fraco">${p.nDias === 1 ? "dia de estudo" : "dias de estudo"} até o prazo</span></div><div><span class="grande num">${Math.round(p.total / 60)} h</span><span class="fraco">de estudo ao todo, com revisão</span></div></div>
     <p class="fraco pq">Conta estimada: ${String(Plano.HORAS[m.nivel]).replace(".", ",")} h por tópico básico, com mais tempo nos níveis acima, e 15% para revisão. Ela muda conforme seus simulados, os subtópicos vistos e o que você já estudou.</p></section>
     ${p.cabe ? "" : `<div class="faixa"><p><b>O tempo não basta.</b> ${m.max ? `Seriam necessários ${tempo(p.nec)} por dia, e seu limite é ${tempo(m.max)}. No seu ritmo, você terminaria em ${dataBr(p.termina)}.` : `Seriam necessários ${tempo(p.nec)} por dia. Com 2 horas por dia, você terminaria em ${dataBr(p.termina)}.`} Aumente o prazo ou escolha menos tópicos.</p><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Ajustar</a></div>`}
     <section class="cartao"><h2>Hoje</h2>${blocosHoje(m, p)}</section>
-    <section class="cartao"><h2>Próximos dias</h2><div>${grupos.filter((d) => d.dia !== hoje()).map((d) => `<div class="dia"><b>${dataBr(d.dia, { weekday: "short", day: "numeric", month: "short" })}</b><ul>${d.blocos.map((x) => `<li><span>${x.rev ? "Revisão e simulado" : esc(base().tops.get(x.id).nome)}</span><span class="fraco num">${tempo(x.min)}</span></li>`).join("")}</ul></div>`).join("") || '<p class="fraco">Nenhum outro dia antes do prazo.</p>'}</div>${p.agenda.length > 7 ? `<div><button class="bt" data-a="ver-agenda">${verAgenda ? "Mostrar menos" : "Ver a agenda toda"}</button></div>` : ""}</section>`}
-    <section class="cartao"><h2>Tópicos deste objetivo</h2>${areasUsadas.map(({ a, t }) => `<details><summary>${cod(a)} ${esc(a.nome)}: ${t.filter((x) => base().sit.get(x.id) === "dominado").length} de ${t.length}</summary><div>${t.map((x) => `<div class="bloco"><span class="nome">${esc(x.nome)}</span>${et(base().sit.get(x.id))}</div>`).join("")}</div></details>`).join("")}</section>
-    <div class="lado"><a class="bt" href="#/simulados?meta=${esc(m.id)}">Fazer simulado</a><a class="bt" href="#/plano/${esc(m.id)}?editar=1">Editar</a><button class="bt mal" data-a="tirar-meta" data-id="${esc(m.id)}">Excluir</button></div>`;
+    <section class="cartao"><div class="lado entre"><h2>Próximos dias</h2>${p.agenda.length > 7 ? `<button class="bt" data-a="ver-agenda">${verAgenda ? "Mostrar menos" : "Ver a agenda toda"}</button>` : ""}</div><div>${grupos.filter((d) => d.dia !== hoje()).map((d) => `<div class="dia"><b>${dataBr(d.dia, { weekday: "short", day: "numeric", month: "short" })}</b><ul>${d.blocos.map((x) => `<li><span>${x.rev ? "Revisão e simulado" : esc(base().tops.get(x.id).nome)}</span><span class="fraco num">${tempo(x.min)}</span></li>`).join("")}</ul></div>`).join("") || '<p class="fraco">Nenhum outro dia antes do prazo.</p>'}</div></section>`}
+    <section class="cartao"><h2>Tópicos deste objetivo</h2>${areasUsadas.map(({ a, t }) => `<details><summary>${cod(a)} ${esc(a.nome)}: ${t.filter((x) => base().sit.get(x.id) === "dominado").length} de ${t.length}</summary><div>${t.map((x) => `<div class="bloco"><span class="nome">${esc(x.nome)}</span>${et(base().sit.get(x.id))}</div>`).join("")}</div></details>`).join("")}</section>`;
   }
 
   /* ---------- simulados ---------- */
@@ -296,11 +292,10 @@
     const hist = Dados.todos("simulados").sort((a, b) => b.t - a.t);
     return `<div class="topo"><h1>Simulados</h1><p class="fraco">Escolha os tópicos. No fim, o app mostra o que você já domina e onde precisa focar.</p></div>
     ${prova ? `<div class="faixa"><p>Você tem um simulado em andamento.</p><div class="lado"><a class="bt pri" href="#/simulados/fazer">Continuar</a><button class="bt" data-a="descartar">Descartar</button></div></div>` : ""}
-    <form data-f="simulado" class="cartao"><fieldset><legend>Tópicos</legend>${escolha(tops, abrir)}</fieldset>
+    <form data-f="simulado" class="cartao"><div class="acoes"><div class="lado"><button class="bt pri">Começar simulado</button><button type="button" class="bt" data-a="nova-perg" data-id="">Criar minhas questões</button></div><p class="erro" role="alert" hidden></p></div><fieldset><legend>Tópicos</legend>${escolha(tops, abrir)}</fieldset>
       <fieldset><legend>Quantas questões?</legend><div class="pilulas">${[10, 20, 40, 90].map((n, i) => `<label><input type="radio" name="n" value="${n}" ${i ? "" : "checked"}><span>${n}</span></label>`).join("")}</div></fieldset>
       <div class="dois"><label class="campo">Correção<select name="modo"><option value="fim">Só no fim, como na prova</option><option value="hora">A cada questão</option></select></label>
-      <label class="campo">Tempo<select name="tempo"><option value="0">Sem limite</option><option value="2">2 minutos por questão</option><option value="3">3 minutos por questão</option></select></label></div>
-      <p class="erro" role="alert" hidden></p><div class="lado"><button class="bt pri">Começar simulado</button><button type="button" class="bt" data-a="nova-perg" data-id="">Criar minhas questões</button></div></form>
+      <label class="campo">Tempo<select name="tempo"><option value="0">Sem limite</option><option value="2">2 minutos por questão</option><option value="3">3 minutos por questão</option></select></label></div></form>
     ${hist.length ? `<section class="cartao"><h2>Resultados anteriores</h2><div>${hist.slice(0, 20).map((s) => `<div class="bloco"><span class="tempo num">${Math.round((100 * s.ok) / s.tot)}%</span><a class="nome" href="#/simulados/${esc(s.id)}">${s.ok} de ${s.tot} certas</a><span class="fraco">${new Date(s.t).toLocaleDateString("pt-BR")}</span></div>`).join("")}</div></section>` : ""}`;
   };
   function sortear(tops, n) {
@@ -323,14 +318,13 @@
     const q = prova.qs[prova.i], p = perg(q.id), n = prova.qs.length, vis = prova.modo === "hora" && q.r !== null, resp = prova.qs.filter((x) => x.r !== null).length;
     if (!p) { prova.qs.splice(prova.i, 1); prova.i = Math.max(0, Math.min(prova.i, prova.qs.length - 1)); if (!prova.qs.length) prova = null; guardarProva(); return prova ? telaQuestao() : naoAchei("As questões deste simulado foram apagadas.", "#/simulados", "Montar outro"); }
     const t = base().tops.get(p.top);
-    return `<div class="lado entre"><h1 class="num" style="font-size:1.3rem">Questão ${prova.i + 1} de ${n}</h1>${prova.fim ? '<b class="num" id="relogio" role="timer"></b>' : ""}</div>
+    return `<div class="acoes"><div class="lado entre"><h1 class="num" style="font-size:1.3rem">Questão ${prova.i + 1} de ${n}</h1>${prova.fim ? '<b class="num" id="relogio" role="timer"></b>' : ""}</div>
+    <div class="lado"><button class="bt" data-a="q-ir" data-i="${prova.i - 1}" ${prova.i ? "" : "disabled"}>Anterior</button>${prova.i < n - 1 ? `<button class="bt pri" data-a="q-ir" data-i="${prova.i + 1}">Próxima</button><button class="bt leve" data-a="terminar">Terminar agora</button>` : `<button class="bt pri" data-a="terminar">Terminar simulado</button>`}</div></div>
+    <details data-area="nums"><summary>Todas as questões</summary><div class="nums">${prova.qs.map((x, i) => `<button class="num ${x.r !== null ? "r" : ""}" ${i === prova.i ? 'aria-current="true"' : ""} data-a="q-ir" data-i="${i}" aria-label="Questão ${i + 1}${x.r !== null ? ", respondida" : ""}">${i + 1}</button>`).join("")}</div></details>
     <div class="barra"><i style="width:${(100 * resp) / n}%"></i></div>
     <section class="sec"><div class="lado">${cod(t.area)}<span class="fraco">${esc(t.nome)}</span></div><p class="enun">${esc(p.q)}</p>
     <div class="alts" role="radiogroup" aria-label="Alternativas">${q.ordem.map((o, i) => `<button class="alt ${vis ? (o === 0 ? "certa" : o === q.r ? "errada" : "") : ""}" role="radio" aria-checked="${q.r === o}" data-a="responder" data-o="${o}" ${vis ? "disabled" : ""}><b>${"ABCDE"[i]}</b><span>${esc(p.ops[o])}</span></button>`).join("")}</div>
-    ${vis ? `<div class="cartao" role="status"><p><b>${q.r === 0 ? "Certa." : "Errada. A resposta é: " + esc(p.ops[0]) + "."}</b> ${esc(p.exp)}</p></div>` : ""}</section>
-    <div class="lado entre"><button class="bt" data-a="q-ir" data-i="${prova.i - 1}" ${prova.i ? "" : "disabled"}>Anterior</button>${prova.i < n - 1 ? `<button class="bt pri" data-a="q-ir" data-i="${prova.i + 1}">Próxima</button>` : `<button class="bt pri" data-a="terminar">Terminar simulado</button>`}</div>
-    <div class="nums">${prova.qs.map((x, i) => `<button class="num ${x.r !== null ? "r" : ""}" ${i === prova.i ? 'aria-current="true"' : ""} data-a="q-ir" data-i="${i}" aria-label="Questão ${i + 1}${x.r !== null ? ", respondida" : ""}">${i + 1}</button>`).join("")}</div>
-    ${prova.i < n - 1 ? '<div><button class="bt leve" data-a="terminar">Terminar agora</button></div>' : ""}`;
+    ${vis ? `<div class="cartao" role="status"><p><b>${q.r === 0 ? "Certa." : "Errada. A resposta é: " + esc(p.ops[0]) + "."}</b> ${esc(p.exp)}</p></div>` : ""}</section>`;
   }
   function corrigir() {
     const itens = prova.qs.filter((q) => perg(q.id)).map((q) => ({ id: q.id, r: q.r }));
@@ -346,9 +340,9 @@
     for (const [t, is] of g) grupos[base().sit.get(t)].push([t, is.filter((i) => i.r === 0).length, is.length]);
     const bloco = (tit, txt, l) => l.length ? `<section class="cartao"><h2>${tit}</h2><p class="fraco">${txt}</p><div>${l.map(([t, ok, n]) => `<div class="bloco">${topicoLinha(t)}<span class="fraco num">${ok} de ${n} neste simulado</span></div>`).join("")}</div></section>` : "";
     const branco = s.itens.filter((i) => i.r === null).length;
-    return `<div class="topo"><a href="#/simulados">Simulados</a><h1>Resultado</h1></div>
-    <section class="cartao"><div class="dados"><div><span class="grande num">${Math.round((100 * s.ok) / s.tot)}%</span><span class="fraco">${s.ok} de ${s.tot} certas${branco ? `, ${branco} em branco` : ""}</span></div></div>
-    <div class="lado">${grupos.focar.length ? `<button class="bt pri" data-a="focar-nestes" data-ids="${esc(grupos.focar.map((x) => x[0]).join(" "))}">Estudar os tópicos fracos</button>` : ""}<a class="bt" href="#/simulados">Fazer outro</a></div></section>
+    return `<div class="topo"><a href="#/simulados">Simulados</a><h1>Resultado</h1>
+    <div class="lado">${grupos.focar.length ? `<button class="bt pri" data-a="focar-nestes" data-ids="${esc(grupos.focar.map((x) => x[0]).join(" "))}">Estudar os tópicos fracos</button>` : ""}<a class="bt" href="#/simulados">Fazer outro</a></div></div>
+    <section class="cartao"><div class="dados"><div><span class="grande num">${Math.round((100 * s.ok) / s.tot)}%</span><span class="fraco">${s.ok} de ${s.tot} certas${branco ? `, ${branco} em branco` : ""}</span></div></div></section>
     ${bloco("Onde focar", "Menos da metade das questões certas.", grupos.focar)}
     ${bloco("Praticar mais", "Você está no caminho, mas ainda erra parte das questões.", grupos.praticar)}
     ${bloco("Já domina", "80% ou mais de acertos, ou marcado por você como já sabido.", grupos.dominado)}
@@ -382,11 +376,10 @@
     if (!r) return naoAchei("Esse resumo não existe mais.", "#/caderno", "Ver caderno");
     const ler = q.get("ler");
     return `<div class="lado entre nao-imprimir"><a href="#/caderno">Caderno</a><div class="abas"><a class="bt ${ler ? "" : "pri"}" href="#/caderno/resumo/${esc(id)}">Escrever</a><a class="bt ${ler ? "pri" : ""}" href="#/caderno/resumo/${esc(id)}?ler=1">Ler</a></div></div>
-    ${ler ? `<article class="cartao"><h1>${esc(r.titulo || "Sem título")}</h1><div class="texto">${formatar(r.txt || "")}</div></article><div class="lado nao-imprimir"><button class="bt" data-a="imprimir">Imprimir ou salvar em PDF</button><button class="bt" data-a="baixar-resumo" data-id="${esc(id)}">Baixar texto</button></div>` : `
+    ${ler ? `<div class="lado nao-imprimir"><button class="bt" data-a="imprimir">Imprimir ou salvar em PDF</button><button class="bt" data-a="baixar-resumo" data-id="${esc(id)}">Baixar texto</button></div><article class="cartao"><h1>${esc(r.titulo || "Sem título")}</h1><div class="texto">${formatar(r.txt || "")}</div></article>` : `<div><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>
     <form class="cartao" data-id="${esc(id)}" data-f="nada"><label class="campo">Título<input data-c="r-titulo" maxlength="120" value="${esc(r.titulo)}"></label>
     <label class="campo">Tópico<select data-c="r-top"><option value="">Nenhum</option>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${r.top === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label>
-    <label class="campo">Resumo<textarea data-c="r-txt" rows="16">${esc(r.txt)}</textarea><small>Use # para título, - para lista e **negrito**. Tudo é salvo enquanto você escreve.</small></label></form>
-    <div><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>`}`;
+    <label class="campo">Resumo<textarea data-c="r-txt" rows="16">${esc(r.txt)}</textarea><small>Use # para título, - para lista e **negrito**. Tudo é salvo enquanto você escreve.</small></label></form>`}`;
   }
 
   /* mapa mental */
@@ -398,8 +391,8 @@
     if (mp.id !== id) mp = { id, no: m.raiz.id, v: null };
     return `<div class="lado entre"><a href="#/caderno/mapas">Mapas mentais</a><h1 style="font-size:1.3rem">${esc(m.raiz.t || "Sem título")}</h1></div>
     <form data-f="no" class="lado"><input id="no-txt" style="flex:1 1 220px;width:auto" maxlength="140" aria-label="Texto do ramo escolhido" autocomplete="off"><button type="button" class="bt pri" data-a="no-filho">Novo ramo</button><button type="button" class="bt" data-a="no-irmao">Ramo ao lado</button><button type="button" class="bt mal" data-a="no-tirar">Apagar ramo</button></form>
-    <div class="quadro" id="quadro"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Mapa mental"></svg></div>
     <div class="lado"><button class="bt" data-a="zoom" data-z="0.8">Aproximar</button><button class="bt" data-a="zoom" data-z="1.25">Afastar</button><button class="bt" data-a="zoom" data-z="0">Ver tudo</button><button class="bt" data-a="mapa-png">Baixar imagem</button><button class="bt mal" data-a="tirar-mapa">Excluir mapa</button></div>
+    <div class="quadro" id="quadro"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Mapa mental"></svg></div>
     <p class="fraco pq">Toque em um ramo para mudar o texto. Arraste o fundo para se mover pelo mapa.</p>`;
   }
   const mapaAtual = () => Dados.um("mapas", mp.id);
@@ -473,20 +466,27 @@
   }
 
   /* ---------- conta ---------- */
+  const temaSalvo = () => { try { return localStorage.getItem("trilha:tema") || ""; } catch { return ""; } };
+  const rotuloTema = () => (document.documentElement.dataset.tema === "escuro" ? "Modo claro" : "Modo escuro");
+  function mudarTema(t) {
+    try { t ? localStorage.setItem("trilha:tema", t) : localStorage.removeItem("trilha:tema"); } catch { /* sem espaço: vale só até fechar */ }
+    aplicarTema(t); const b = $(".tema span"); if (b) b.textContent = rotuloTema(); pintarMapa();
+  }
   let usuario = null, semConta = localStorage.getItem("trilha:sem-conta") === "1", estado = "", instalar = null;
   const naTela = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   T.conta = () => `<div class="topo"><h1>Conta</h1></div>
-    <section class="cartao">${usuario ? `<h2>${esc(usuario.email)}</h2><p id="estado" class="fraco">${esc(estado)}</p><div class="lado"><button class="bt" data-a="sincronizar">Sincronizar agora</button><button class="bt" data-a="sair">Sair</button></div>`
-      : Nuvem.pronta ? `<h2>Você está sem conta</h2><p>Seus estudos ficam só neste aparelho. Entre para usar no celular e no computador. O que você já fez vai junto.</p><div><button class="bt pri" data-a="ir-entrar">Entrar ou criar conta</button></div>`
+    <section class="cartao">${usuario ? `<div class="lado entre"><h2>${esc(usuario.email)}</h2><div class="lado"><button class="bt" data-a="sincronizar">Sincronizar agora</button><button class="bt" data-a="sair">Sair</button></div></div><p id="estado" class="fraco">${esc(estado)}</p>`
+      : Nuvem.pronta ? `<div class="lado entre"><h2>Você está sem conta</h2><button class="bt pri" data-a="ir-entrar">Entrar ou criar conta</button></div><p>Seus estudos ficam só neste aparelho. Entre para usar no celular e no computador. O que você já fez vai junto.</p>`
       : `<h2>Login ainda não ligado</h2><p>Falta conectar este site a um projeto Firebase, seguindo o passo a passo do README. Até lá, seus estudos ficam só neste aparelho.</p>`}</section>
-    <section class="cartao"><h2>Instalar no celular</h2>${naTela() ? "<p>O app já está instalado neste aparelho.</p>" : instalar ? '<p>Instale para abrir pela tela inicial e usar sem internet.</p><div><button class="bt pri" data-a="instalar">Instalar aplicativo</button></div>' : "<p><b>Android:</b> no Chrome, abra o menu e toque em Instalar aplicativo ou Adicionar à tela inicial.</p><p><b>iPhone:</b> no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>"}</section>
-    <section class="cartao"><h2>Cópia dos seus dados</h2><p>Baixe um arquivo com tudo o que você fez ou recupere uma cópia.</p><div class="lado"><button class="bt" data-a="exportar">Baixar cópia</button><button class="bt" data-a="importar">Recuperar cópia</button><input type="file" id="arq" accept="application/json,.json" hidden></div></section>
-    <section class="cartao"><h2>${usuario ? "Excluir conta" : "Apagar tudo"}</h2><p>${usuario ? "Apaga sua conta e todos os seus dados, aqui e na internet." : "Apaga todos os dados deste aparelho."}</p><div><button class="bt mal" data-a="${usuario ? "excluir-conta" : "apagar-tudo"}">${usuario ? "Excluir minha conta" : "Apagar meus dados"}</button></div></section>`;
+    <section class="cartao"><fieldset><legend><h2>Aparência</h2></legend><div class="pilulas">${[["claro", "Claro"], ["escuro", "Escuro"], ["", "Igual ao aparelho"]].map(([k, r]) => `<label><input type="radio" name="tema" data-c="tema" data-id="${k}" value="${k}" ${temaSalvo() === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset></section>
+    <section class="cartao"><div class="lado entre"><h2>Instalar no celular</h2>${!naTela() && instalar ? '<button class="bt pri" data-a="instalar">Instalar aplicativo</button>' : ""}</div>${naTela() ? "<p>O app já está instalado neste aparelho.</p>" : instalar ? '<p>Instale para abrir pela tela inicial e usar sem internet.</p>' : "<p><b>Android:</b> no Chrome, abra o menu e toque em Instalar aplicativo ou Adicionar à tela inicial.</p><p><b>iPhone:</b> no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>"}</section>
+    <section class="cartao"><div class="lado entre"><h2>Cópia dos seus dados</h2><div class="lado"><button class="bt" data-a="exportar">Baixar cópia</button><button class="bt" data-a="importar">Recuperar cópia</button><input type="file" id="arq" accept="application/json,.json" hidden></div></div><p>Baixe um arquivo com tudo o que você fez ou recupere uma cópia.</p></section>
+    <section class="cartao"><div class="lado entre"><h2>${usuario ? "Excluir conta" : "Apagar tudo"}</h2><button class="bt mal" data-a="${usuario ? "excluir-conta" : "apagar-tudo"}">${usuario ? "Excluir minha conta" : "Apagar meus dados"}</button></div><p>${usuario ? "Apaga sua conta e todos os seus dados, aqui e na internet." : "Apaga todos os dados deste aparelho."}</p></section>`;
 
   let criando = false;
   const telaEntrada = () => `<div class="entrada"><div class="cartaz"><div class="marca" style="padding:0"><img src="icones/icone.svg" alt=""> Trilha de Estudos</div><h1>Saiba o que falta estudar.</h1>
     <svg viewBox="0 0 460 190" aria-hidden="true" fill="none" stroke-width="12" stroke-linecap="round"><path d="M10 40h190a40 40 0 0 1 40 40v20a40 40 0 0 0 40 40h170" stroke="#ff6f91"/><path d="M10 100h440" stroke="#ffc62e"/><path d="M10 160h110a40 40 0 0 0 40-40V80a40 40 0 0 1 40-40h250" stroke="#6fb1ff"/><g fill="#14213a" stroke="#fff" stroke-width="7"><circle cx="60" cy="40" r="12"/><circle cx="60" cy="160" r="12"/><circle cx="160" cy="100" r="12"/><circle cx="240" cy="100" r="12"/><circle cx="340" cy="40" r="12"/><circle cx="350" cy="140" r="12"/></g><circle cx="430" cy="100" r="16" fill="#fff"/></svg></div>
-    <div class="porta"><h2>${criando ? "Criar conta" : "Entrar"}</h2>${window.FIREBASE_CONFIG.google ? '<button class="bt" data-a="google">Continuar com Google</button>' : ""}
+    <div class="porta"><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button><h2>${criando ? "Criar conta" : "Entrar"}</h2>${window.FIREBASE_CONFIG.google ? '<button class="bt" data-a="google">Continuar com Google</button>' : ""}
     <form data-f="${criando ? "criar" : "entrar"}"><label class="campo">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="campo">Senha<input type="password" name="senha" required minlength="6" autocomplete="${criando ? "new-password" : "current-password"}">${criando ? "<small>Pelo menos 6 caracteres.</small>" : ""}</label><p class="erro" role="alert" hidden></p><button class="bt pri">${criando ? "Criar conta" : "Entrar"}</button></form>
     <div class="lado entre"><button class="bt leve" style="width:auto" data-a="alternar">${criando ? "Já tenho conta" : "Criar conta"}</button>${criando ? "" : '<button class="bt leve" style="width:auto" data-a="esqueci">Esqueci a senha</button>'}</div>
     <button class="bt leve" data-a="sem-conta">Usar sem conta neste aparelho</button></div></div>`;
@@ -543,6 +543,7 @@
     "sel-todos": (e) => { base().areas.find((a) => a.id === e.dataset.area).topicos.filter((t) => (!+e.dataset.nivel || t.nivel === +e.dataset.nivel) && base().sit.get(t.id) !== "dominado").forEach((t) => marcar(t.id, { sel: 1 })); desenhar(true); },
     "limpar-sel": () => { escolhidos().forEach((id) => marcar(id, { sel: 0 })); desenhar(true); },
     "nova-area": () => janela(`<h2>Criar área</h2><label class="campo">Nome<input name="nome" required maxlength="60"></label><label class="campo">Tópicos<textarea name="t" rows="8" required></textarea><small>Um por linha.</small></label>`, (f) => { const t = linhas(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; ir("#/areas/" + criarArea(f.get("nome"), t).id); }),
+    tema: () => { mudarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"); const r = $(`[name=tema][value="${temaSalvo()}"]`); if (r) r.checked = true; },
     "ler-outro": () => { leitura = null; desenhar(); },
     "tirar-edital": (e) => confirmar("Excluir edital?", "As disciplinas e os tópicos dele saem do app e dos seus planos. Os resumos continuam no caderno.", () => { areasDoEdital(e.dataset.id).forEach((a) => Dados.tirar("areas", a.id)); Dados.tirar("editais", e.dataset.id); ir("#/provas"); }, "Excluir"),
     "sem-ref": (e) => { const a = structuredClone(Dados.um("areas", e.dataset.area)), t = a.topicos.find((x) => x.id === e.dataset.id); delete t.ref; Dados.por("areas", a); desenhar(true); },
@@ -669,6 +670,7 @@
     if (c === "sub") { const id = t.dataset.id; t.checked ? Dados.por("subs", { id }) : Dados.tirar("subs", id); desenhar(true); }
     if (c === "ed-cargo") { const er = $(".erro", t.form); if (er) er.textContent = ""; leitura.cargo = t.value === "" ? null : +t.value; filtrarEdital(); }
     if (c === "ed-nivel") { leitura.nivel = t.value; filtrarEdital(); }
+    if (c === "tema") mudarTema(t.value);
     if (c === "agora") { marcar(t.dataset.id, { sel: t.checked ? 1 : 0 }); desenhar(true); }
     if (c === "st") { marcar(t.dataset.id, { st: t.value }); desenhar(true); if (t.value === "dominado" && base().sit.get(t.dataset.id) === "focar") avisar("O simulado ainda mostra dificuldade neste tópico"); }
     if (t.id === "arq" && t.files[0]) t.files[0].text().then((x) => { Dados.importar(x); desenhar(true); avisar("Cópia recuperada"); }).catch(() => avisar("Este arquivo não é uma cópia da Trilha"));
@@ -690,11 +692,11 @@
     const [cam, qs] = location.hash.replace(/^#\/?/, "").split("?"), [tela, id, sub] = cam.split("/").map(decodeURIComponent), q = new URLSearchParams(qs);
     const nome = T[tela] ? tela : "inicio", rol = scrollY;
     const abertos = ficar ? $$("main details[open]").map((d) => d.closest("li")?.id || d.dataset.area).filter(Boolean) : [];
-    const foco = ficar && document.activeElement?.dataset?.c ? [document.activeElement.dataset.c, document.activeElement.dataset.id] : null;
+    const foco = ficar && document.activeElement?.dataset?.c ? [document.activeElement.dataset.c, document.activeElement.dataset.id, document.activeElement.getBoundingClientRect().top] : null;
     const html = T[nome](id, q, sub);
-    app.innerHTML = `<div class="casca"><nav class="menu" aria-label="Principal"><div class="marca"><img src="icones/icone.svg" alt=""> Trilha</div>${MENU.map(([k, r]) => `<a class="it ${k === "conta" ? "conta" : ""}" href="#/${k}" ${k === nome ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${r}</a>`).join("")}</nav><main tabindex="-1">${html}</main></div>`;
+    app.innerHTML = `<div class="casca"><nav class="menu" aria-label="Principal"><div class="marca"><img src="icones/icone.svg" alt=""> Trilha</div><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button>${MENU.map(([k, r]) => `<a class="it ${k === "conta" ? "conta" : ""}" href="#/${k}" ${k === nome ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${r}</a>`).join("")}</nav><main tabindex="-1">${html}</main></div>`;
     document.title = ($("h1")?.textContent || "Início") + " | Trilha de Estudos";
-    if (ficar) { $$("main details").forEach((d) => { if (abertos.includes(d.closest("li")?.id || d.dataset.area)) d.open = true; }); scrollTo(0, rol); if (foco) $$(`[data-c="${foco[0]}"]`).find((x) => x.dataset.id === foco[1])?.focus({ preventScroll: true }); }
+    if (ficar) { $$("main details").forEach((d) => { if (abertos.includes(d.closest("li")?.id || d.dataset.area)) d.open = true; }); scrollTo(0, rol); if (foco) { const x = $$(`[data-c="${foco[0]}"]`).find((x) => x.dataset.id === foco[1]); if (x) { x.focus({ preventScroll: true }); scrollBy(0, x.getBoundingClientRect().top - foco[2]); } } }
     else { scrollTo(0, 0); $("main").focus({ preventScroll: true }); if (q.get("t")) document.getElementById("t-" + q.get("t"))?.scrollIntoView({ block: "center" }); }
     if ($("#quadro")) { ligarQuadro(); pintarMapa(!ficar); }
     clearInterval(relogio);
@@ -710,7 +712,7 @@
   addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; desenhar(); });
   addEventListener("online", () => sincronizar(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(true); else if (Dados.sujas.size) sincronizar(); });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => pintarMapa());
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => mudarTema(temaSalvo()));
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; if (location.hash === "#/conta") desenhar(true); });
   document.fonts?.load(Mapa.FONTE).then(() => pintarMapa()).catch(() => {});
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});

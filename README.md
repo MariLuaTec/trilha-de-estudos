@@ -10,6 +10,7 @@ Aplicativo gratuito, em português, para organizar os estudos. Funciona no naveg
 - **Plano:** informe o objetivo e o prazo, e o app calcula o tempo de estudo por dia e monta a agenda.
 - **Caderno:** resumos e mapas mentais.
 - **Conta:** login com Google ou e-mail e sincronização entre aparelhos.
+- **Aparência:** modo claro, modo escuro ou igual ao do aparelho.
 
 ### Como o domínio é medido
 
