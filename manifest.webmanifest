@@ -1,0 +1,17 @@
+{
+  "name": "Trilha de Estudos",
+  "short_name": "Trilha",
+  "description": "Tópicos, simulados, plano de estudo, resumos e mapas mentais.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#eef2f6",
+  "theme_color": "#eef2f6",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-cheio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
