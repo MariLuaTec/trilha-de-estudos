@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Trilha de Estudos</string>
+    <string name="ligacao" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://mariluatec.github.io\"}}]</string>
+    <color name="fundo">#F5F4F2</color>
+    <color name="escuro">#151413</color>
+    <color name="icone">#1F1E1C</color>
+    <style name="Tema" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

@@ -1,0 +1,28 @@
+plugins { id "com.android.application" }
+
+/* A chave de envio fica fora do repositório. Os caminhos e senhas vêm de variáveis de ambiente. */
+def chave = System.getenv("TRILHA_CHAVE")
+
+android {
+    namespace "io.github.mariluatec.trilha"
+    compileSdk 36
+    defaultConfig {
+        applicationId "io.github.mariluatec.trilha"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+    signingConfigs {
+        if (chave) envio {
+            storeFile file(chave)
+            storePassword System.getenv("TRILHA_SENHA")
+            keyAlias "trilha"
+            keyPassword System.getenv("TRILHA_SENHA")
+        }
+    }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"); if (chave) signingConfig signingConfigs.envio } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0" }
