@@ -360,31 +360,30 @@
     if (aba === "mapa") return telaMapa(sub);
     const mapas = aba === "mapas", l = Dados.todos(mapas ? "mapas" : "resumos").sort((a, b) => b.u - a.u);
     return `<div class="topo"><h1>Caderno</h1></div><div class="lado entre"><div class="abas">${[["resumos", "Resumos"], ["mapas", "Mapas mentais"]].map(([k, r]) => `<a class="bt ${(k === "mapas") === mapas ? "pri" : ""}" ${(k === "mapas") === mapas ? 'aria-current="true"' : ""} href="#/caderno/${k}">${r}</a>`).join("")}</div><button class="bt" data-a="${mapas ? "novo-mapa" : "novo-resumo"}">${mapas ? "Novo mapa" : "Novo resumo"}</button></div>
-    ${l.length ? `<div class="grade">${l.map((r) => `<a class="cartao item" href="#/caderno/${mapas ? "mapa" : "resumo"}/${esc(r.id)}"><h3>${esc((mapas ? r.raiz.t : r.titulo) || "Sem título")}</h3><p class="fraco pq">${mapas ? plural(contar(r.raiz) - 1, "ramo", "ramos") : esc((r.txt || "").replace(/^(#{1,2} |- ?)/gm, "").replace(/\*/g, "").replace(/\s+/g, " ").trim().slice(0, 160) || "Vazio")}</p></a>`).join("")}</div>` : `<div class="vazio"><p>${mapas ? "Um mapa mental começa com uma ideia no centro. Você também pode criar um a partir de qualquer área." : "Escreva com as suas palavras o que aprendeu. Isso ajuda a fixar."}</p></div>`}`;
+    ${l.length ? `<div class="grade">${l.map((r) => `<a class="cartao item ${mapas ? "" : "folha"}" ${mapas ? "" : Resumo.atributos({ ...r.est, tam: "", esp: "", folha: "" })} href="#/caderno/${mapas ? "mapa" : "resumo"}/${esc(r.id)}"><h3>${esc((mapas ? r.raiz.t : r.titulo) || "Sem título")}</h3><p class="fraco pq">${mapas ? plural(contar(r.raiz) - 1, "ramo", "ramos") : esc(Resumo.limpo(r.txt).slice(0, 160) || "Vazio")}</p></a>`).join("")}</div>` : `<div class="vazio"><p>${mapas ? "Um mapa mental começa com uma ideia no centro. Você também pode criar um a partir de qualquer área." : "Escreva com as suas palavras o que aprendeu. Isso ajuda a fixar."}</p></div>`}
+    ${!mapas && Dados.todos("modelos").length ? `<section class="sec"><h2>Meus modelos</h2><ul class="modelos cartao">${Dados.todos("modelos").sort((a, b) => a.nome.localeCompare(b.nome)).map((m) => `<li class="lado entre"><b>${esc(m.nome)}</b><span class="lado"><button class="bt" data-a="novo-resumo" data-modelo="${esc(m.id)}" aria-label="Usar modelo ${esc(m.nome)}">Usar</button><button class="bt mal" data-a="tirar-modelo" data-id="${esc(m.id)}" aria-label="Excluir modelo ${esc(m.nome)}">Excluir</button></span></li>`).join("")}</ul></section>` : ""}`;
   };
   const contar = (n) => 1 + (n.f || []).reduce((s, x) => s + contar(x), 0);
-  function formatar(t) {
-    const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
-    let h = "", lista = "";
-    const fecha = () => { if (lista) { h += `</${lista}>`; lista = ""; } };
-    for (const l of t.split("\n")) {
-      const m = l.match(/^(#{1,2}) (.+)/), u = l.match(/^[-•] (.+)/), o = l.match(/^\d+[.)] (.+)/);
-      if (m) { fecha(); h += `<h${m[1].length + 1}>${inl(m[2])}</h${m[1].length + 1}>`; }
-      else if (u || o) { const k = u ? "ul" : "ol"; if (lista !== k) { fecha(); h += `<${k}>`; lista = k; } h += `<li>${inl((u || o)[1])}</li>`; }
-      else { fecha(); if (l.trim()) h += `<p>${inl(l)}</p>`; }
-    }
-    fecha(); return h || '<p class="fraco">Este resumo está vazio.</p>';
-  }
+  const visualPadrao = () => Dados.um("gostos", "resumo")?.est;
   function telaResumo(id, q) {
     const r = Dados.um("resumos", id);
     if (!r) return naoAchei("Esse resumo não existe mais.", "#/caderno", "Ver caderno");
-    const ler = q.get("ler");
-    return `<div class="lado entre nao-imprimir"><a href="#/caderno">Caderno</a><div class="abas"><a class="bt ${ler ? "" : "pri"}" href="#/caderno/resumo/${esc(id)}">Escrever</a><a class="bt ${ler ? "pri" : ""}" href="#/caderno/resumo/${esc(id)}?ler=1">Ler</a></div></div>
-    ${ler ? `<div class="lado nao-imprimir"><button class="bt" data-a="imprimir">Imprimir ou salvar em PDF</button><button class="bt" data-a="baixar-resumo" data-id="${esc(id)}">Baixar texto</button></div><article class="cartao"><h1>${esc(r.titulo || "Sem título")}</h1><div class="texto">${formatar(r.txt || "")}</div></article>` : `<div><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>
+    const ver = q.get("ler") ? "ler" : q.get("visual") ? "visual" : "", v = Resumo.visual(r.est), aqui = "#/caderno/resumo/" + esc(id);
+    const folha = `<article class="cartao folha" ${Resumo.atributos(v)}><h1>${esc(r.titulo || "Sem título")}</h1><div class="texto" data-id="${esc(id)}">${Resumo.formatar(r.txt)}</div></article>`;
+    return `<div class="lado entre nao-imprimir"><a href="#/caderno">Caderno</a><div class="abas">${[["", "Escrever"], ["visual", "Personalizar"], ["ler", "Ler"]].map(([k, n]) => `<a class="bt ${ver === k ? "pri" : ""}" ${ver === k ? 'aria-current="true"' : ""} href="${aqui}${k ? `?${k}=1` : ""}">${n}</a>`).join("")}</div></div>
+    ${ver === "ler" ? `<div class="lado nao-imprimir"><button class="bt" data-a="imprimir">Imprimir ou salvar em PDF</button><button class="bt" data-a="baixar-resumo" data-id="${esc(id)}">Baixar texto</button></div>${folha}`
+    : ver === "visual" ? `<div class="topo"><h1>Personalizar resumo</h1><p class="fraco">As mudanças já ficam salvas neste resumo.</p></div>
+    <div class="lado"><button class="bt" data-a="visual-padrao" data-id="${esc(id)}">Usar nos próximos resumos</button><button class="bt" data-a="visual-todos" data-id="${esc(id)}">Usar em todos</button><button class="bt leve" data-a="visual-limpar" data-id="${esc(id)}">Voltar ao original</button></div>
+    <div class="ajustes"><form class="cartao" data-f="nada" data-id="${esc(id)}">${Object.entries(Resumo.OPCOES).map(([k, [nome, ops]]) => `<fieldset class="opcoes"><legend>${nome}</legend>${Object.entries(ops).map(([o, n]) => `<label><input type="radio" name="${k}" value="${o}" data-c="r-visual" ${v[k] === o ? "checked" : ""}>${/^(cor|tom)$/.test(k) ? `<span class="folha amostra" data-${k}="${o}" aria-hidden="true"></span>` : ""}${n}</label>`).join("")}</fieldset>`).join("")}</form>
+    <section class="sec previa"><h2>Como fica</h2>${folha}</section></div>`
+    : `<div class="lado"><button class="bt" data-a="salvar-modelo" data-id="${esc(id)}">Salvar como modelo</button><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>
     <form class="cartao" data-id="${esc(id)}" data-f="nada"><label class="campo">Título<input data-c="r-titulo" maxlength="120" value="${esc(r.titulo)}"></label>
     <label class="campo">Tópico<select data-c="r-top"><option value="">Nenhum</option>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${r.top === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label>
-    <label class="campo">Resumo<textarea data-c="r-txt" rows="16">${esc(r.txt)}</textarea><small>Use # para título, - para lista e **negrito**. Tudo é salvo enquanto você escreve.</small></label></form>`}`;
+    <div class="sec"><label for="r-txt" class="rot">Resumo</label><div class="formata" role="group" aria-label="Formatar texto">${Object.entries(Resumo.BOTOES).map(([k, [n]]) => `<button type="button" class="bt" data-a="formata" data-q="${k}">${n}</button>`).join("")}</div>
+    <textarea id="r-txt" class="folha" ${Resumo.atributos(v)} data-c="r-txt" rows="16" aria-describedby="r-aj">${esc(r.txt)}</textarea><small id="r-aj" class="fraco">Escolha um trecho e toque em um botão. Os sinais, como # e **, somem em Ler. Tudo é salvo enquanto você escreve.</small></div></form>`}`;
   }
+  const listaModelos = () => [...Object.entries(Resumo.MODELOS).map(([id, [nome, txt]]) => ({ id, nome, txt })), ...Dados.todos("modelos").sort((a, b) => a.nome.localeCompare(b.nome))];
+  function mudarVisual(ids, est) { for (const id of ids) { const r = Dados.um("resumos", id); if (r) Dados.por("resumos", { ...r, est }); } }
 
   /* mapa mental */
   let mp = { id: null, no: null, v: null };
@@ -573,7 +572,26 @@
     "q-ir": (e) => { prova.i = +e.dataset.i; guardarProva(); desenhar(); },
     terminar: () => { const f = prova.qs.filter((q) => q.r === null).length; f ? confirmar("Terminar simulado?", f === 1 ? "1 questão está em branco e conta como não acertada." : f + " questões estão em branco e contam como não acertadas.", corrigir, "Terminar") : corrigir(); },
     "focar-nestes": (e) => { escolhidos().forEach((id) => marcar(id, { sel: 0 })); e.dataset.ids.split(" ").forEach((id) => marcar(id, { sel: 1 })); ir("#/plano/novo?sel=1"); },
-    "novo-resumo": (e) => { const t = base().tops.get(e.dataset.id); ir("#/caderno/resumo/" + Dados.por("resumos", { titulo: t ? t.nome : "", top: t ? t.id : "", txt: "# Ideia principal\n\n\n# Pontos importantes\n- \n\n# Dúvidas\n- " }).id); },
+    "novo-resumo": (e) => {
+      const t = base().tops.get(e.dataset.id), ms = listaModelos(), g = Dados.um("gostos", "resumo"), qual = e.dataset.modelo || g?.modelo;
+      janela(`<h2>Novo resumo</h2><label class="campo">Título<input name="t" maxlength="120" value="${esc(t ? t.nome : "")}"></label><label class="campo">Modelo<select name="m">${ms.map((m) => `<option value="${esc(m.id)}" ${m.id === qual ? "selected" : ""}>${esc(m.nome)}</option>`).join("")}</select><small>O modelo já traz os títulos para você preencher. Dá para mudar tudo depois.</small></label>`, (f) => {
+        const m = ms.find((x) => x.id === f.get("m")) || ms[0];
+        Dados.por("gostos", { ...g, id: "resumo", modelo: m.id });
+        ir("#/caderno/resumo/" + Dados.por("resumos", { titulo: f.get("t").trim(), top: t ? t.id : "", txt: m.txt, est: Resumo.visual(m.est || visualPadrao()) }).id);
+      }, { ok: "Criar resumo" });
+    },
+    "salvar-modelo": (e) => { const r = Dados.um("resumos", e.dataset.id); janela(`<h2>Salvar como modelo</h2><p>O texto e o visual deste resumo viram um ponto de partida para outros.</p><label class="campo">Nome do modelo<input name="n" required maxlength="60"></label>`, (f) => { if (!f.get("n").trim()) return "Escreva um nome."; Dados.por("modelos", { nome: f.get("n").trim(), txt: r.txt || "", est: Resumo.visual(r.est) }); avisar("Modelo salvo no caderno"); }); },
+    "tirar-modelo": (e) => confirmar("Excluir modelo?", "Os resumos feitos com ele continuam no caderno.", () => { Dados.tirar("modelos", e.dataset.id); desenhar(true); }, "Excluir"),
+    "visual-padrao": (e) => { Dados.por("gostos", { ...Dados.um("gostos", "resumo"), id: "resumo", est: Resumo.visual(Dados.um("resumos", e.dataset.id).est) }); avisar("Os próximos resumos vão começar assim"); },
+    "visual-todos": (e) => confirmar("Usar em todos os resumos?", "O visual de cada resumo será trocado por este. Os textos não mudam.", () => { const est = Resumo.visual(Dados.um("resumos", e.dataset.id).est); mudarVisual(Dados.todos("resumos").map((r) => r.id), est); Dados.por("gostos", { ...Dados.um("gostos", "resumo"), id: "resumo", est }); avisar("Visual usado em todos os resumos"); }, "Usar em todos"),
+    "visual-limpar": (e) => { mudarVisual([e.dataset.id], Resumo.visual()); desenhar(true); },
+    formata: (e) => {
+      const c = $("#r-txt"), r = Resumo.aplicar(c.value, c.selectionStart, c.selectionEnd, e.dataset.q);
+      c.focus(); c.setSelectionRange(r.de, r.ate);
+      /* insertText mantém o desfazer do teclado. */
+      if (!(r.novo ? document.execCommand("insertText", false, r.novo) : document.execCommand("delete"))) { c.setRangeText(r.novo, r.de, r.ate); salvarResumo(c); }
+      c.setSelectionRange(r.ini, r.fim);
+    },
     "tirar-resumo": (e) => confirmar("Excluir resumo?", "Isso não pode ser desfeito.", () => { Dados.tirar("resumos", e.dataset.id); ir("#/caderno"); }, "Excluir"),
     imprimir: () => print(),
     "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + r.txt], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
@@ -681,6 +699,8 @@
     if (c === "st") { marcar(t.dataset.id, { st: t.value }); desenhar(true); if (t.value === "dominado" && base().sit.get(t.dataset.id) === "focar") avisar("O simulado ainda mostra dificuldade neste tópico"); }
     if (t.id === "arq" && t.files[0]) t.files[0].text().then((x) => { Dados.importar(x); desenhar(true); avisar("Cópia recuperada"); }).catch(() => avisar("Este arquivo não é uma cópia da Trilha"));
     if (c === "r-top") salvarResumo(t);
+    if (c === "r-visual") { const r = Dados.um("resumos", t.form.dataset.id); if (r) { mudarVisual([r.id], Resumo.visual({ ...Resumo.visual(r.est), [t.name]: t.value })); $(".previa .folha").dataset[t.name] = t.value; } }
+    if (c === "r-tarefa") { const r = Dados.um("resumos", t.closest(".texto").dataset.id); if (r) Dados.por("resumos", { ...r, txt: Resumo.marcarTarefa(r.txt, +t.dataset.linha, t.checked) }); }
   });
   document.addEventListener("input", (e) => {
     if (/^r-(titulo|txt)$/.test(e.target.dataset.c || "")) salvarResumo(e.target);
