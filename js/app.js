@@ -434,7 +434,7 @@
   const cartaoItem = ({ c, r }) => (c === "mapas" ? cartaoMapa(r) : cartaoResumo(r));
   T.caderno = (aba = "resumos", q, sub) => {
     if (aba === "resumo") return telaResumo(sub, q);
-    if (aba === "mapa") return telaMapa(sub);
+    if (aba === "mapa") return telaMapa(sub, q.get("editar"));
     if (aba === "pasta") return telaPasta(sub);
     const mapas = aba === "mapas", ps = pastas(), ms = mapas ? [] : Dados.todos("modelos").sort(porNome), soltos = itensDe("").filter((x) => (x.c === "mapas") === mapas);
     const topo = `<div class="topo"><h1>Caderno</h1></div><div class="lado entre"><div class="abas">${[["resumos", "Resumos"], ["mapas", "Mapas mentais"]].map(([k, r]) => `<a class="bt ${(k === "mapas") === mapas ? "pri" : ""}" ${(k === "mapas") === mapas ? 'aria-current="true"' : ""} href="#/caderno/${k}">${r}</a>`).join("")}</div><div class="lado"><button class="bt" data-a="nova-pasta">Nova pasta</button>${mapas ? '<button class="bt" data-a="novo-mapa">Novo mapa</button>' : '<button class="bt" data-a="novo-resumo">Novo resumo</button>'}</div></div>`;
@@ -486,30 +486,32 @@
   /* mapa mental */
   let mp = { id: null, no: null, v: null };
   const cores = () => { const s = getComputedStyle(document.documentElement); return { papel: s.getPropertyValue("--papel").trim(), tinta: s.getPropertyValue("--tinta").trim(), foco: s.getPropertyValue("--foco").trim() }; };
-  function telaMapa(id) {
+  /* O mapa abre para ver. A edição grava a cada mudança, e "Salvar mapa" volta para a visualização. */
+  function telaMapa(id, editar) {
     const m = Dados.um("mapas", id);
     if (!m) return naoAchei("Esse mapa não existe mais.", "#/caderno/mapas", "Ver mapas");
     if (mp.id !== id) mp = { id, no: m.raiz.id, v: null };
     return `<div class="lado entre"><span class="lado"><a href="#/caderno/mapas">Mapas mentais</a>${pastaDe(m) ? `<a href="#/caderno/pasta/${esc(m.pasta)}">${esc(pastaDe(m).nome)}</a>` : ""}</span><h1 style="font-size:1.3rem">${esc(m.raiz.t || "Sem título")}</h1></div>
-    <form data-f="no" class="lado"><input id="no-txt" style="flex:1 1 220px;width:auto" maxlength="140" aria-label="Texto do ramo escolhido" autocomplete="off"><button type="button" class="bt pri" data-a="no-filho">Novo ramo</button><button type="button" class="bt" data-a="no-irmao">Ramo ao lado</button><button type="button" class="bt mal" data-a="no-tirar">Apagar ramo</button></form>
-    <div class="lado"><button class="bt" data-a="zoom" data-z="0.8">Aproximar</button><button class="bt" data-a="zoom" data-z="1.25">Afastar</button><button class="bt" data-a="zoom" data-z="0">Ver tudo</button><button class="bt" data-a="mapa-png">Baixar imagem</button><button class="bt mal" data-a="tirar-mapa">Excluir mapa</button></div>
-    ${pastas().length ? `<div class="pasta-mapa">${escolhePasta(pastaDe(m)?.id, 'data-c="m-pasta"')}</div>` : ""}
-    <div class="quadro" id="quadro"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Mapa mental"></svg></div>
-    <p class="fraco pq">Toque em um ramo para mudar o texto. Arraste o fundo para se mover pelo mapa.</p>`;
+${editar ? `<div class="lado"><button class="bt pri" data-a="salvar-mapa">Salvar mapa</button><button class="bt mal" data-a="tirar-mapa">Excluir mapa</button></div>
+    <form data-f="no" class="sec"><input id="no-txt" maxlength="140" aria-label="Texto do ramo escolhido" autocomplete="off"><div class="lado tres"><button type="button" class="bt" data-a="no-filho">Novo ramo</button><button type="button" class="bt" data-a="no-irmao">Ramo ao lado</button><button type="button" class="bt mal" data-a="no-tirar">Apagar ramo</button></div></form>` : `<div class="lado"><button class="bt pri" data-a="editar-mapa">Editar mapa</button><button class="bt" data-a="mapa-png">Baixar imagem</button></div>`}
+    <div class="lado tres"><button class="bt" data-a="zoom" data-z="0.8">Aproximar</button><button class="bt" data-a="zoom" data-z="1.25">Afastar</button><button class="bt" data-a="zoom" data-z="0">Ver tudo</button></div>
+    <div class="quadro ${editar ? "" : "ver"}" id="quadro"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Mapa mental"></svg></div>
+    <p class="fraco pq">${editar ? "Toque em um ramo para mudar o texto. Arraste o fundo para se mover pelo mapa." : "Arraste para se mover pelo mapa."}</p>
+    ${editar && pastas().length ? `<div class="pasta-mapa">${escolhePasta(pastaDe(m)?.id, 'data-c="m-pasta"')}</div>` : ""}`;
   }
   const mapaAtual = () => Dados.um("mapas", mp.id);
   function pintarMapa(ajustar) {
     const m = mapaAtual(), svg = $("#quadro svg");
     if (!m || !svg) return;
     if (!Mapa.achar(m.raiz, mp.no)) mp.no = m.raiz.id;
-    const d = Mapa.desenhar(m.raiz, mp.no, cores());
-    svg.innerHTML = d.svg;
+    const inp = $("#no-txt"), d = Mapa.desenhar(m.raiz, inp ? mp.no : null, cores());
+    svg.innerHTML = inp ? d.svg : d.svg.replace(/ role="button" tabindex="0" aria-pressed="false"/g, "");
     if (ajustar || !mp.v) {
       const c = $("#quadro").getBoundingClientRect(), k = Math.max(d.w / c.width, d.h / c.height, 0.75);
       mp.v = [d.x - (c.width * k - d.w) / 2, d.y - (c.height * k - d.h) / 2, c.width * k, c.height * k];
     }
     svg.setAttribute("viewBox", mp.v.join(" "));
-    const inp = $("#no-txt");
+    if (!inp) return;
     if (document.activeElement !== inp) inp.value = Mapa.achar(m.raiz, mp.no).no.t;
     $('[data-a="no-irmao"]').disabled = $('[data-a="no-tirar"]').disabled = mp.no === m.raiz.id;
   }
@@ -517,7 +519,7 @@
     const m = structuredClone(mapaAtual());
     f(m.raiz, Mapa.achar(m.raiz, mp.no)); Dados.por("mapas", m);
   }
-  function escolherNo(id) { mp.no = id; $("#no-txt").blur(); pintarMapa(); }
+  function escolherNo(id) { if (!$("#no-txt")) return; mp.no = id; $("#no-txt").blur(); pintarMapa(); }
   function novoNo(irmao) {
     const n = { id: Dados.novoId(), t: "Nova ideia", f: [] };
     mudarMapa((r, { no, pai }) => { const p = irmao && pai ? pai : no; p.f = p.f || []; p.f.splice(irmao && pai ? pai.f.indexOf(no) + 1 : p.f.length, 0, n); });
@@ -644,6 +646,7 @@
     "esc-todos": (e) => marcarCaixas(e, () => true), "esc-nenhum": (e) => marcarCaixas(e, () => false), "esc-nivel": (e) => { $$("input[name=top]", e.closest(".grupo")).forEach((c) => (c.checked = true)); contarCaixas(e.closest("details")); }, "esc-faltam": (e) => marcarCaixas(e, (c) => c.dataset.sit !== "dominado"),
     "sel-todos": (e) => { base().areas.find((a) => a.id === e.dataset.area).topicos.filter((t) => (!+e.dataset.nivel || t.nivel === +e.dataset.nivel) && base().sit.get(t.id) !== "dominado").forEach((t) => marcar(t.id, { sel: 1 })); desenhar(true); },
     "limpar-sel": () => { escolhidos().forEach((id) => marcar(id, { sel: 0 })); desenhar(true); },
+    voltar: () => { const i = passoAntes(); i >= 0 ? history.go(i - aqui) : ir("#/inicio"); },
     "nova-area": () => janela(`<h2>Criar área</h2><label class="campo">Nome<input name="nome" required maxlength="60" autocomplete="off" placeholder="Ex.: Física nuclear"></label><label class="campo">Tópicos, se você já souber<textarea name="t" rows="6"></textarea><small>Um por linha. Se deixar em branco, o app sugere tópicos e subtópicos, do básico ao doutor.</small></label>`, async (f) => {
       const nome = f.get("nome").trim(), t = linhas(f.get("t")); if (!nome) return "Escreva o nome da área.";
       if (t.length) return void ir("#/areas/" + criarArea(nome, t.map((nome) => ({ nome }))).id);
@@ -721,8 +724,10 @@
     "tirar-resumo": (e) => confirmar("Excluir resumo?", "Isso não pode ser desfeito.", () => { const p = pastaDe(Dados.um("resumos", e.dataset.id)); Dados.tirar("resumos", e.dataset.id); ir(p ? "#/caderno/pasta/" + p.id : "#/caderno"); }, "Excluir"),
     imprimir: () => print(),
     "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + Resumo.puro(r.txt)], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
-    "novo-mapa": (e) => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>${pastas().length ? escolhePasta(e.dataset.pasta, 'name="p"') : ""}`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { pasta: f.get("p") || "", raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id); }, { ok: "Criar mapa" }),
-    "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome + (niveisDe(a).length > 1 ? ": " + NOMES[+e.dataset.nivel].toLowerCase() : ""), f: (niveisDe(a).length > 1 ? doNivel(a, +e.dataset.nivel) : a.topicos).slice(0, 40).map((t) => ({ id: Dados.novoId(), t: t.nome, f: t.subs.slice(0, 12).map((x) => ({ id: Dados.novoId(), t: x.nome, f: [] })) })) } }).id); },
+    "novo-mapa": (e) => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>${pastas().length ? escolhePasta(e.dataset.pasta, 'name="p"') : ""}`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { pasta: f.get("p") || "", raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id + "?editar=1"); }, { ok: "Criar mapa" }),
+    "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome + (niveisDe(a).length > 1 ? ": " + NOMES[+e.dataset.nivel].toLowerCase() : ""), f: (niveisDe(a).length > 1 ? doNivel(a, +e.dataset.nivel) : a.topicos).slice(0, 40).map((t) => ({ id: Dados.novoId(), t: t.nome, f: t.subs.slice(0, 12).map((x) => ({ id: Dados.novoId(), t: x.nome, f: [] })) })) } }).id + "?editar=1"); },
+    "salvar-mapa": () => { ir("#/caderno/mapa/" + mp.id); avisar("Mapa salvo"); },
+    "editar-mapa": () => ir("#/caderno/mapa/" + mp.id + "?editar=1"),
     "no-filho": () => novoNo(false), "no-irmao": () => novoNo(true),
     "no-tirar": () => { const tira = () => { let p; mudarMapa((r, { no, pai }) => { pai.f.splice(pai.f.indexOf(no), 1); p = pai.id; }); mp.no = p; $("#no-txt").blur(); pintarMapa(true); }; const n = contar(Mapa.achar(mapaAtual().raiz, mp.no).no) - 1; n ? confirmar("Apagar ramo?", `${plural(n, "ramo ligado", "ramos ligados")} a ele também ${n === 1 ? "some" : "somem"}.`, tira, "Apagar") : tira(); },
     zoom: (e) => (+e.dataset.z ? zoom(+e.dataset.z) : pintarMapa(true)),
@@ -863,6 +868,30 @@
   function salvarResumo(el) { const r = Dados.um("resumos", el.closest("form").dataset.id); if (r) Dados.por("resumos", { ...r, [el.dataset.c.slice(2)]: el.value }); }
 
   /* ---------- navegação ---------- */
+  /* Seta de voltar: cada passo do histórico guarda a sua tela, para pular abas e filtros da mesma tela. */
+  const lerPassos = () => { try { return JSON.parse(sessionStorage.getItem("trilha:passos")) || []; } catch { return []; } };
+  let passos = lerPassos(), aqui = 0;
+  const caminho = () => location.hash.replace(/^#\/?/, "").split("?")[0].replace(/^$/, "inicio").replace(/^caderno\/(?:resumos|mapas)$/, "caderno");
+  function anotarPasso() {
+    if (Number.isInteger(history.state?.passo) && passos.length) aqui = history.state.passo;
+    else { aqui = passos.length ? aqui + 1 : 0; passos.length = aqui; history.replaceState({ passo: aqui }, ""); }
+    passos[aqui] = caminho();
+    try { sessionStorage.setItem("trilha:passos", JSON.stringify(passos)); } catch { /* sem espaço: a seta leva ao início */ }
+  }
+  /* Telas que já acabaram ou foram excluídas não valem como volta. */
+  function valeVoltar(c) {
+    if (!c) return false;
+    const [t, a, b] = c.split("/").map(decodeURIComponent), [x, y] = passos[aqui].split("/");
+    if (c === "areas/sugestao" || (t === "simulados" && a === "fazer" && !prova)) return false;
+    if (c === "plano/novo") return !(x === "plano" && y);
+    if (c === "provas/ler") return !(x === "provas" && y === "edital");
+    if (t === "areas" && a) return base().areas.some((k) => k.id === a);
+    if (t === "caderno" && b) return !!Dados.um({ pasta: "pastas", resumo: "resumos", mapa: "mapas" }[a], b);
+    if (t === "plano" && a) return !!Dados.um("metas", a);
+    if (t === "provas" && a === "edital") return !!Dados.um("editais", b);
+    return true;
+  }
+  function passoAntes() { for (let i = aqui - 1; i >= 0; i--) if (passos[i] !== passos[aqui] && valeVoltar(passos[i])) return i; return -1; }
   function ir(h) { if (location.hash === h) desenhar(); else location.hash = h; }
   let carregando = Nuvem.pronta;
   function desenhar(ficar) {
@@ -874,7 +903,7 @@
     const abertos = ficar ? $$("main details[open]").map((d) => d.closest("li")?.id || d.dataset.area).filter(Boolean) : [];
     const foco = ficar && document.activeElement?.dataset?.c ? [document.activeElement.dataset.c, document.activeElement.dataset.id, document.activeElement.getBoundingClientRect().top] : null;
     const html = T[nome](id, q, sub);
-    app.innerHTML = `<div class="casca"><nav class="menu" aria-label="Principal"><div class="marca"><img src="icones/icone.svg" alt=""> Trilha</div><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button><div class="itens">${MENU.map(([k, r]) => `<a class="it ${k === "conta" ? "conta" : ""}" href="#/${k}" ${k === nome ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${r}</a>`).join("")}</div></nav><main tabindex="-1">${html}</main></div>`;
+    app.innerHTML = `<div class="casca"><nav class="menu" aria-label="Principal"><div class="marca"><img src="icones/icone.svg" alt=""> Trilha</div><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button><div class="itens">${MENU.map(([k, r]) => `<a class="it ${k === "conta" ? "conta" : ""}" href="#/${k}" ${k === nome ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${r}</a>`).join("")}</div></nav><main tabindex="-1">${passoAntes() >= 0 || nome !== "inicio" ? `<button class="voltar" data-a="voltar" aria-label="Voltar à tela anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5.500L4.500 12l6.500 6.500"/></svg><span>Voltar</span></button>` : ""}${html}</main></div>`;
     document.title = ($("h1")?.textContent || $('[data-c="r-titulo"]')?.value || "Início") + " | Trilha de Estudos";
     if (ficar) { $$("main details").forEach((d) => { if (abertos.includes(d.closest("li")?.id || d.dataset.area)) d.open = true; }); scrollTo(0, rol); if (foco) { const x = $$(`[data-c="${foco[0]}"]`).find((x) => x.dataset.id === foco[1]); if (x) { x.focus({ preventScroll: true }); scrollBy(0, x.getBoundingClientRect().top - foco[2]); } } }
     else { scrollTo(0, 0); $("main").focus({ preventScroll: true }); if (q.get("t")) document.getElementById("t-" + q.get("t"))?.scrollIntoView({ block: "center" }); }
@@ -891,7 +920,7 @@
   Dados.quandoMudar(() => { cache = null; agendar(); });
   Dados.quandoEncher(() => avisar("Este aparelho está sem espaço para salvar"));
   Dados.abrir("local"); prova = lerProva();
-  addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; if (location.hash !== "#/areas/sugestao") sugestao = null; desenhar(); });
+  addEventListener("hashchange", () => { anotarPasso(); if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; if (location.hash !== "#/areas/sugestao") sugestao = null; desenhar(); });
   addEventListener("online", () => sincronizar(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(true); else if (Dados.sujas.size) sincronizar(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => mudarTema(temaSalvo()));
@@ -917,5 +946,6 @@
       if (u) await sincronizar(true);
     });
   }
-  desenhar();
+  if (!Number.isInteger(history.state?.passo)) passos = [];
+  anotarPasso(); desenhar();
 })();
