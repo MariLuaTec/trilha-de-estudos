@@ -22,7 +22,7 @@
       ...AREAS.map((a) => ({ ...a, topicos: [...a.topicos, ...meus(a.id, "Tópico seu")].map(pronto) })),
       ...Dados.todos("areas").sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome)).map((a) => {
         const app = a.base && AREAS.find((x) => x.id === a.base);
-        return { id: a.id, cod: app?.cod || a.nome.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "ME", nome: a.nome, cor: app?.cor || "#3F5B7A", minha: 1, edital: a.edital, base: a.base, links: app?.links || [], topicos: [...a.topicos.map((t) => ({ ...t, desc: "" })), ...meus(a.id, "")].map(pronto) };
+        return { id: a.id, cod: app?.cod || a.nome.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "ME", nome: a.nome, cor: app?.cor || "#5F5850", minha: 1, edital: a.edital, base: a.base, links: app?.links || [], topicos: [...a.topicos.map((t) => ({ ...t, desc: "" })), ...meus(a.id, "")].map(pronto) };
       }),
     ];
   }
@@ -517,7 +517,7 @@
 
   let criando = false;
   const telaEntrada = () => `<div class="entrada"><div class="cartaz"><div class="marca" style="padding:0"><img src="icones/icone.svg" alt=""> Trilha de Estudos</div><h1>Saiba o que falta estudar.</h1>
-    <svg viewBox="0 0 460 190" aria-hidden="true" fill="none" stroke-width="12" stroke-linecap="round"><path d="M10 40h190a40 40 0 0 1 40 40v20a40 40 0 0 0 40 40h170" stroke="#ff6f91"/><path d="M10 100h440" stroke="#ffc62e"/><path d="M10 160h110a40 40 0 0 0 40-40V80a40 40 0 0 1 40-40h250" stroke="#6fb1ff"/><g fill="#14213a" stroke="#fff" stroke-width="7"><circle cx="60" cy="40" r="12"/><circle cx="60" cy="160" r="12"/><circle cx="160" cy="100" r="12"/><circle cx="240" cy="100" r="12"/><circle cx="340" cy="40" r="12"/><circle cx="350" cy="140" r="12"/></g><circle cx="430" cy="100" r="16" fill="#fff"/></svg></div>
+    <svg viewBox="0 0 460 190" aria-hidden="true" fill="none" stroke-width="12" stroke-linecap="round"><path d="M10 40h190a40 40 0 0 1 40 40v20a40 40 0 0 0 40 40h170" stroke="#ff6f91"/><path d="M10 100h440" stroke="#ffc62e"/><path d="M10 160h110a40 40 0 0 0 40-40V80a40 40 0 0 1 40-40h250" stroke="#5fd39a"/><g fill="#1f1e1c" stroke="#fff" stroke-width="7"><circle cx="60" cy="40" r="12"/><circle cx="60" cy="160" r="12"/><circle cx="160" cy="100" r="12"/><circle cx="240" cy="100" r="12"/><circle cx="340" cy="40" r="12"/><circle cx="350" cy="140" r="12"/></g><circle cx="430" cy="100" r="16" fill="#fff"/></svg></div>
     <div class="porta"><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button><h2>${criando ? "Criar conta" : "Entrar"}</h2>${window.FIREBASE_CONFIG.google ? '<button class="bt" data-a="google">Continuar com Google</button>' : ""}
     <form data-f="${criando ? "criar" : "entrar"}"><label class="campo">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="campo">Senha<input type="password" name="senha" required minlength="6" autocomplete="${criando ? "new-password" : "current-password"}">${criando ? "<small>Pelo menos 6 caracteres.</small>" : ""}</label><p class="erro" role="alert" hidden></p><button class="bt pri">${criando ? "Criar conta" : "Entrar"}</button></form>
     <div class="lado entre"><button class="bt leve" style="width:auto" data-a="alternar">${criando ? "Já tenho conta" : "Criar conta"}</button>${criando ? "" : '<button class="bt leve" style="width:auto" data-a="esqueci">Esqueci a senha</button>'}</div>
