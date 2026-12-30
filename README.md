@@ -8,7 +8,7 @@ Aplicativo gratuito, em português, para organizar os estudos. Funciona no naveg
 - **Provas:** concurso, vestibular e Enem, e prova de faculdade. Envie o PDF do edital, da grade curricular ou da ementa, ou cole o texto, e o app encontra datas, cargos, semestres e disciplinas e cria os tópicos. A leitura acontece no aparelho e o arquivo não é enviado. PDF escaneado, só com imagens, não funciona. Confira sempre os dados no edital oficial.
 - **Simulados:** 1.248 questões próprias, com explicação, e você pode adicionar as suas. O resultado mostra o que já domina e onde focar.
 - **Plano:** informe o objetivo e o prazo, e o app calcula o tempo de estudo por dia e monta a agenda.
-- **Caderno:** resumos e mapas mentais. Em cada resumo você escolhe cores, tipo de folha, letra, tamanho e estilo dos títulos, formata o texto por botões e pode criar os seus modelos.
+- **Caderno:** resumos e mapas mentais. Em cada resumo você escolhe cores, tipo de folha, letra, tamanho e estilo dos títulos, formata o texto por botões pode criar os seus modelos e separar os resumos em pastas.
 - **Conta:** login com Google ou e-mail e sincronização entre aparelhos.
 - **Aparência:** modo claro, modo escuro ou igual ao do aparelho.
 
