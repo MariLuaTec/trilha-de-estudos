@@ -117,6 +117,7 @@
   };
 
   T.areas = (id, q) => {
+    if (id === "sugestao") return telaSugestao();
     if (id) return telaArea(id, q);
     return `<div class="topo"><h1>Áreas de estudo</h1><p class="fraco">Escolha uma área para ver tudo o que falta estudar e onde aprender de graça.</p>
     <div class="lado"><button class="bt" data-a="nova-area">Criar uma área minha</button><a class="bt" href="#/provas/ler">Adicionar edital</a><a class="bt" href="#/provas/ler?tipo=grade">Adicionar grade curricular</a></div></div>
@@ -125,6 +126,22 @@
   };
   const nomeDoc = (e) => (e.grade ? "grade" : e.tipo === "faculdade" ? "ementa" : "edital");
   const areasDoEdital = (id) => base().areas.filter((a) => a.edital === id);
+  /* Tópicos sugeridos, à espera da confirmação. Com "meta", vêm do plano de estudo. */
+  let sugestao = null;
+  const mesmaArea = (nome) => base().areas.find((a) => !a.edital && Sugestoes.chave(a.nome) === Sugestoes.chave(nome));
+  async function abrirSugestao(nome, mais = {}) {
+    if (!Sugestoes.pronta(nome)) avisar("Procurando tópicos de " + nome);
+    sugestao = { ...await Sugestoes.sugerir(nome), nome, ...mais }; ir("#/areas/sugestao");
+  }
+  function telaSugestao() {
+    const s = sugestao; if (!s) return naoAchei("Não há sugestão aberta.", "#/areas", "Ver as áreas");
+    const de = s.origem === "app" ? "Estes tópicos já estão no app." : s.origem === "pronta" ? `Sugestão do app${Sugestoes.chave(s.titulo) === Sugestoes.chave(s.nome) ? "" : `, com base em ${esc(s.titulo)}`}. Compare com o programa do seu curso ou edital.` : s.origem === "wikipedia" ? `Montamos esta lista com assuntos da Wikipédia (<a href="https://pt.wikipedia.org/wiki/${encodeURIComponent(s.titulo.replace(/ /g, "_"))}" target="_blank" rel="noopener">${esc(s.titulo)}</a>) e um roteiro geral de estudo. Confira se tudo faz sentido para você.` : `${s.falhou ? "Não foi possível pesquisar agora" : "Não encontramos assuntos específicos desta área"}, então este é um roteiro geral. Depois, adicione os tópicos próprios dela.`;
+    const vai = (t) => (s.meta ? t.nivel < 3 && (!t.id || base().sit.get(t.id) !== "dominado") : 1);
+    return `<div class="topo"><a href="${s.meta ? "#/plano" : "#/areas"}">${s.meta ? "Plano" : "Áreas"}</a><h1>Sugestão: ${esc(s.nome)}</h1><p class="fraco">${de}</p></div>
+    <form data-f="sugestao" class="cartao"><div class="acoes"><div class="lado"><button class="bt pri">${s.meta ? "Usar no meu plano" : s.area ? "Adicionar tópicos" : "Criar área"}</button><a class="bt leve" href="${s.meta ? "#/plano/" + (s.meta.id ? esc(s.meta.id) + "?editar=1" : "novo") : s.area ? "#/areas/" + esc(s.area) : "#/areas"}">Cancelar</a></div><p class="erro" role="alert" hidden></p></div>
+    <p>${s.meta ? "Marcamos os níveis básico e médio para o plano. Marque os outros se quiser ir além. " + (s.origem === "app" ? "" : "Todos ficam guardados em Áreas.") : "Desmarque o que você não quer estudar."}</p>
+    ${[1, 2, 3, 4, 5].map((n) => { const ts = s.topicos.map((t, i) => ({ ...t, i })).filter((t) => t.nivel === n); return ts.length ? `<fieldset class="sugestao"><legend>${NOMES[n]}</legend>${ts.map((t) => `<label class="marcar"><input type="checkbox" name="sug" value="${t.i}" ${vai(t) ? "checked" : ""}><span><b>${esc(t.nome)}</b>${t.subs.length ? `<small class="fraco">${esc(t.subs.join(", "))}</small>` : ""}</span></label>`).join("")}</fieldset>` : ""; }).join("")}</form>`;
+  }
   function telaArea(id, q) {
     const b = base(), a = b.areas.find((x) => x.id === id);
     if (!a) return naoAchei("Essa área não existe mais.", "#/areas", "Ver as áreas");
@@ -134,7 +151,7 @@
     const lista = tops.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
     const sel = new Set(escolhidos()), n = contagem(a), end = (k, f) => `#/areas/${esc(id)}?n=${k}${f === "todos" ? "" : "&so=" + f}`;
     return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
-    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button><button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? (ed.grade ? "semestre" : "disciplina") : "área"}</button>` : ""}</div></div>
+    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button>${a.minha && !ed ? `<button class="bt" data-a="sugerir" data-area="${esc(id)}">Sugerir tópicos</button>` : ""}<button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? (ed.grade ? "semestre" : "disciplina") : "área"}</button>` : ""}</div></div>
     ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}
     ${varios ? `<nav class="niveis" aria-label="Nível" style="--cor:${a.cor}">${ns.map((k) => { const ts = doNivel(a, k), d = ts.filter((t) => b.sit.get(t.id) === "dominado").length; return `<a href="${end(k, so)}" ${k === nv ? 'aria-current="true"' : ""}><span class="pt ${resumoSit(ts)}" aria-hidden="true"></span><b>${NOMES[k]}</b><small class="num">${d} de ${ts.length}</small></a>`; }).join("")}</nav>` : ""}
     <section class="sec"><div class="lado entre"><div><h2>${varios ? "Tópicos do nível " + NOMES[nv].toLowerCase() : "Tópicos"}</h2>${varios ? `<p class="fraco">${NIVEIS[nv][1]}.</p>` : ""}</div><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="${end(nv, k)}">${r}</a>`).join("")}</div></div>
@@ -259,7 +276,7 @@
       <fieldset><legend>Quanto você já sabe?</legend><div class="pilulas">${[["zero", "Começo do zero"], ["basico", "Sei o básico"], ["revisao", "Só revisar"]].map(([k, r]) => `<label><input type="radio" name="nivel" value="${k}" ${nivel === k ? "checked" : ""}><span>${r}</span></label>`).join("")}</div></fieldset>
       <fieldset><legend>Em quais dias você estuda?</legend><div class="pilulas">${DIAS.map((d, i) => `<label><input type="checkbox" name="dias" value="${i}" ${dias.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></fieldset>
       <label class="campo" style="max-width:340px">Máximo de minutos por dia<input type="number" name="max" min="15" max="720" step="5" value="${m?.max || ""}" placeholder="Sem limite"><small>Deixe vazio para o app dizer quanto é preciso.</small></label>
-      <fieldset><legend>O que precisa estudar?</legend>${tr && !m && !ed && tr.areas.length ? '<p class="fraco">Já marcamos os níveis básico e médio. Marque os outros se quiser ir além.</p>' : ""}${escolha(tops, abrir)}</fieldset></form>`;
+      <fieldset><legend>O que precisa estudar?</legend>${tr && !m && !ed && tr.areas.length ? '<p class="fraco">Já marcamos os níveis básico e médio. Marque os outros se quiser ir além.</p>' : '<p class="fraco">Não sabe quais tópicos escolher? Deixe todos desmarcados, e o app sugere a partir do seu objetivo.</p>'}${escolha(tops, abrir)}</fieldset></form>`;
   }
   let verAgenda = false;
   function telaMeta(m) {
@@ -297,25 +314,54 @@
     return `<div class="topo"><h1>Simulados</h1><p class="fraco">Escolha os tópicos. No fim, o app mostra o que você já domina e onde precisa focar.</p></div>
     ${prova ? `<div class="faixa"><p>Você tem um simulado em andamento.</p><div class="lado"><a class="bt pri" href="#/simulados/fazer">Continuar</a><button class="bt" data-a="descartar">Descartar</button></div></div>` : ""}
     <form data-f="simulado" class="cartao"><div class="acoes"><div class="lado"><button class="bt pri">Começar simulado</button><button type="button" class="bt" data-a="nova-perg" data-id="">Criar minhas questões</button></div><p class="erro" role="alert" hidden></p></div><fieldset><legend>Tópicos</legend>${escolha(tops, abrir)}</fieldset>
-      <fieldset><legend>Quantas questões?</legend><div class="pilulas">${[10, 20, 40, 90].map((n, i) => `<label><input type="radio" name="n" value="${n}" ${i ? "" : "checked"}><span>${n}</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Quantas questões?</legend><div class="pilulas">${[10, 20, 40, 90].map((n, i) => `<label><input type="radio" name="n" value="${n}" ${i ? "" : "checked"}><span>${n}</span></label>`).join("")}<label><input type="radio" name="n" value="outra"><span>Outra</span></label></div>
+      <label class="campo outra" hidden>Quantidade de questões<input type="number" name="nx" min="1" max="200" step="1" inputmode="numeric" placeholder="Ex.: 15"></label>
+      <label class="marcar"><input type="checkbox" name="mais" value="1" checked><span>Completar com tópicos próximos quando faltarem questões</span></label><p class="fraco" id="conta-q" role="status"></p></fieldset>
       <div class="dois"><label class="campo">Correção<select name="modo"><option value="fim">Só no fim, como na prova</option><option value="hora">A cada questão</option></select></label>
       <label class="campo">Tempo<select name="tempo"><option value="0">Sem limite</option><option value="2">2 minutos por questão</option><option value="3">3 minutos por questão</option></select></label></div></form>
     ${hist.length ? `<section class="cartao"><h2>Resultados anteriores</h2><div>${hist.slice(0, 20).map((s) => `<div class="bloco"><span class="tempo num">${Math.round((100 * s.ok) / s.tot)}%</span><a class="nome" href="#/simulados/${esc(s.id)}">${s.ok} de ${s.tot} certas</a><span class="fraco">${new Date(s.t).toLocaleDateString("pt-BR")}</span></div>`).join("")}</div></section>` : ""}`;
   };
-  function sortear(tops, n) {
+  /* Tópicos das mesmas áreas, começando pelos do mesmo nível. */
+  function proximos(tops) {
+    const b = base(), tem = new Set(tops), r = new Map();
+    for (const id of tops) {
+      const t = b.tops.get(b.tops.get(id)?.ref) || b.tops.get(id); if (!t) continue;
+      for (const x of b.areas.find((a) => a.id === t.area.id).topicos) if (!tem.has(x.id) && b.porTop.has(x.id)) r.set(x.id, Math.min(r.get(x.id) ?? 9, Math.abs(x.nivel - t.nivel)));
+    }
+    return r;
+  }
+  function sortear(tops, n, mais) {
     /* Reveza os tópicos e começa pelas questões nunca feitas e pelas erradas. */
     const peso = (p) => { const r = Dados.um("respostas", p.id); return !r ? 0 : r.ok ? 2 : 1; };
-    const filas = embaralhar(tops).map((t) => embaralhar(base().porTop.get(t) || []).sort((a, b) => peso(a) - peso(b))).filter((f) => f.length);
     const r = new Set(); // dois tópicos de edital podem usar as mesmas questões
-    while (r.size < n && filas.some((f) => f.length)) for (const f of filas) if (f.length && r.size < n) r.add(f.shift());
-    return [...r];
+    const tirar = (ids) => {
+      const filas = embaralhar(ids).map((t) => embaralhar(base().porTop.get(t) || []).sort((a, b) => peso(a) - peso(b))).filter((f) => f.length);
+      while (r.size < n && filas.some((f) => f.length)) for (const f of filas) if (f.length && r.size < n) r.add(f.shift());
+    };
+    tirar(tops); const doPedido = r.size;
+    if (mais && r.size < n) { const px = [...proximos(tops)]; for (let d = 0; d < 5; d++) tirar(px.filter(([, x]) => x === d).map(([id]) => id)); }
+    return { ps: [...r], doPedido };
   }
-  function comecar(tops, n, modo, min) {
-    const ps = sortear(tops, n);
+  function comecar(tops, n, modo, min, mais) {
+    const { ps, doPedido } = sortear(tops, n, mais);
     if (!ps.length) return false;
-    prova = { i: 0, modo, fim: min ? Date.now() + min * ps.length * 6e4 : 0, qs: ps.map((p) => ({ id: p.id, ordem: embaralhar(p.ops.map((_, i) => i)), r: null })) };
+    prova = { i: 0, modo, fim: min ? Date.now() + min * ps.length * 6e4 : 0, qs: ps.map((p, i) => ({ id: p.id, ordem: embaralhar(p.ops.map((_, i) => i)), r: null, ...(i < doPedido ? {} : { mais: 1 }) })) };
     guardarProva(); ir("#/simulados/fazer");
     return true;
+  }
+  const quantas = (d) => (d.get("n") === "outra" ? +d.get("nx") : +d.get("n"));
+  /* Diz, antes de começar, quantas questões o simulado terá. */
+  function contarQuestoes() {
+    const f = $('[data-f="simulado"]'); if (!f) return;
+    const d = new FormData(f), n = quantas(d), tops = d.getAll("top"), p = $("#conta-q"); $(".outra", f).hidden = d.get("n") !== "outra";
+    if (!tops.length || !(n > 0)) { p.textContent = ""; return; }
+    const { ps, doPedido } = sortear(tops, n, d.get("mais")), um = tops.length === 1, x = ps.length - doPedido;
+    if (doPedido >= n) p.textContent = `O simulado terá ${plural(n, "questão", "questões")}.`;
+    else {
+      const tem = doPedido ? `${um ? "O tópico escolhido tem" : "Os tópicos escolhidos têm"} ${plural(doPedido, "questão", "questões")}.` : `${um ? "O tópico escolhido ainda não tem" : "Os tópicos escolhidos ainda não têm"} questões.`;
+      const resto = !x ? "" : doPedido ? (x === 1 ? " A outra virá" : ` As outras ${x} virão`) + " de tópicos próximos, da mesma área." : " Elas virão de tópicos próximos, da mesma área.";
+      p.textContent = tem + resto + (ps.length && ps.length < n ? ` O simulado terá ${ps.length} ao todo.` : "");
+    }
   }
   const perg = (id) => base().pergs.find((p) => p.id === id);
   function telaQuestao() {
@@ -326,7 +372,7 @@
     <div class="lado"><button class="bt" data-a="q-ir" data-i="${prova.i - 1}" ${prova.i ? "" : "disabled"}>Anterior</button>${prova.i < n - 1 ? `<button class="bt pri" data-a="q-ir" data-i="${prova.i + 1}">Próxima</button><button class="bt leve" data-a="terminar">Terminar agora</button>` : `<button class="bt pri" data-a="terminar">Terminar simulado</button>`}</div></div>
     <details data-area="nums"><summary>Todas as questões</summary><div class="nums">${prova.qs.map((x, i) => `<button class="num ${x.r !== null ? "r" : ""}" ${i === prova.i ? 'aria-current="true"' : ""} data-a="q-ir" data-i="${i}" aria-label="Questão ${i + 1}${x.r !== null ? ", respondida" : ""}">${i + 1}</button>`).join("")}</div></details>
     <div class="barra"><i style="width:${(100 * resp) / n}%"></i></div>
-    <section class="sec"><div class="lado">${cod(t.area)}<span class="fraco">${esc(t.nome)}</span></div><p class="enun">${esc(p.q)}</p>
+    <section class="sec"><div class="lado">${cod(t.area)}<span class="fraco">${esc(t.nome)}${q.mais ? " (tópico próximo)" : ""}</span></div><p class="enun">${esc(p.q)}</p>
     <div class="alts" role="radiogroup" aria-label="Alternativas">${q.ordem.map((o, i) => `<button class="alt ${vis ? (o === 0 ? "certa" : o === q.r ? "errada" : "") : ""}" role="radio" aria-checked="${q.r === o}" data-a="responder" data-o="${o}" ${vis ? "disabled" : ""}><b>${"ABCDE"[i]}</b><span>${esc(p.ops[o])}</span></button>`).join("")}</div>
     ${vis ? `<div class="cartao" role="status"><p><b>${q.r === 0 ? "Certa." : "Errada. A resposta é: " + esc(p.ops[0]) + "."}</b> ${esc(p.exp)}</p></div>` : ""}</section>`;
   }
@@ -574,12 +620,18 @@
     "esc-todos": (e) => marcarCaixas(e, () => true), "esc-nenhum": (e) => marcarCaixas(e, () => false), "esc-nivel": (e) => { $$("input[name=top]", e.closest(".grupo")).forEach((c) => (c.checked = true)); contarCaixas(e.closest("details")); }, "esc-faltam": (e) => marcarCaixas(e, (c) => c.dataset.sit !== "dominado"),
     "sel-todos": (e) => { base().areas.find((a) => a.id === e.dataset.area).topicos.filter((t) => (!+e.dataset.nivel || t.nivel === +e.dataset.nivel) && base().sit.get(t.id) !== "dominado").forEach((t) => marcar(t.id, { sel: 1 })); desenhar(true); },
     "limpar-sel": () => { escolhidos().forEach((id) => marcar(id, { sel: 0 })); desenhar(true); },
-    "nova-area": () => janela(`<h2>Criar área</h2><label class="campo">Nome<input name="nome" required maxlength="60"></label><label class="campo">Tópicos<textarea name="t" rows="8" required></textarea><small>Um por linha.</small></label>`, (f) => { const t = linhas(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; ir("#/areas/" + criarArea(f.get("nome"), t).id); }),
+    "nova-area": () => janela(`<h2>Criar área</h2><label class="campo">Nome<input name="nome" required maxlength="60" autocomplete="off" placeholder="Ex.: Física nuclear"></label><label class="campo">Tópicos, se você já souber<textarea name="t" rows="6"></textarea><small>Um por linha. Se deixar em branco, o app sugere tópicos e subtópicos, do básico ao doutor.</small></label>`, async (f) => {
+      const nome = f.get("nome").trim(), t = linhas(f.get("t")); if (!nome) return "Escreva o nome da área.";
+      if (t.length) return void ir("#/areas/" + criarArea(nome, t.map((nome) => ({ nome }))).id);
+      const ja = mesmaArea(nome); if (ja) return `${ja.nome} já está em Áreas. Abra a área para ver os tópicos ou use outro nome.`;
+      await abrirSugestao(nome);
+    }, { ok: "Continuar" }),
+    sugerir: async (e) => { e.disabled = true; await abrirSugestao(base().areas.find((a) => a.id === e.dataset.area).nome, { area: e.dataset.area }); },
     tema: () => { mudarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"); const r = $(`[name=tema][value="${temaSalvo()}"]`); if (r) r.checked = true; },
     "ler-outro": () => { leitura = null; desenhar(); },
     "tirar-edital": (e) => confirmar("Excluir do app?", "As disciplinas e os tópicos dele saem do app e dos seus planos. Os resumos continuam no caderno.", () => { areasDoEdital(e.dataset.id).forEach((a) => Dados.tirar("areas", a.id)); Dados.tirar("editais", e.dataset.id); ir("#/provas"); }, "Excluir"),
     "sem-ref": (e) => { const a = structuredClone(Dados.um("areas", e.dataset.area)), t = a.topicos.find((x) => x.id === e.dataset.id); delete t.ref; Dados.por("areas", a); desenhar(true); },
-    "novo-top": (e) => { const niveis = !base().areas.find((a) => a.id === e.dataset.area).minha; janela(`<h2>Adicionar tópicos</h2>${niveis ? `<label class="campo">Nível<select name="nivel">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === +e.dataset.nivel ? "selected" : ""}>${NOMES[n]}</option>`).join("")}</select></label>` : ""}<label class="campo">Tópicos<textarea name="t" rows="7" required placeholder="Arte indígena&#10;- Cerâmica marajoara&#10;- Pintura corporal"></textarea><small>Um por linha. Para criar subtópicos, comece a linha com um traço.</small></label>`, (f) => { const t = Edital.deTexto(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; const nivel = +f.get("nivel") || 1; t.forEach((x) => Dados.por("extras", { area: e.dataset.area, nome: x.nome, subs: x.subs, nivel })); avisar(plural(t.length, "tópico adicionado", "tópicos adicionados")); if (niveis && nivel !== +e.dataset.nivel) ir(`#/areas/${e.dataset.area}?n=${nivel}`); else desenhar(true); }, { ok: "Adicionar" }); },
+    "novo-top": (e) => { const niveis = !base().areas.find((a) => a.id === e.dataset.area).edital; janela(`<h2>Adicionar tópicos</h2>${niveis ? `<label class="campo">Nível<select name="nivel">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === +e.dataset.nivel ? "selected" : ""}>${NOMES[n]}</option>`).join("")}</select></label>` : ""}<label class="campo">Tópicos<textarea name="t" rows="7" required placeholder="Arte indígena&#10;- Cerâmica marajoara&#10;- Pintura corporal"></textarea><small>Um por linha. Para criar subtópicos, comece a linha com um traço.</small></label>`, (f) => { const t = Edital.deTexto(f.get("t")); if (!t.length) return "Escreva pelo menos um tópico."; const nivel = +f.get("nivel") || 1; t.forEach((x) => Dados.por("extras", { area: e.dataset.area, nome: x.nome, subs: x.subs, nivel })); avisar(plural(t.length, "tópico adicionado", "tópicos adicionados")); if (niveis && nivel !== +e.dataset.nivel) ir(`#/areas/${e.dataset.area}?n=${nivel}`); else desenhar(true); }, { ok: "Adicionar" }); },
     "novo-sub": (e) => { const t = base().tops.get(e.dataset.id); janela(`<h2>Adicionar subtópicos</h2><p class="fraco">${esc(t.nome)}</p><label class="campo">Subtópicos<textarea name="t" rows="5" required></textarea><small>Um por linha.</small></label>`, (f) => { const ja = new Set(t.subs.map((x) => slug(x.nome))), ls = linhas(f.get("t")).filter((x) => slug(x) && !ja.has(slug(x))); if (!ls.length) return "Escreva pelo menos um subtópico que ainda não esteja na lista."; ls.forEach((nome) => Dados.por("extras", { area: t.area.id, pai: t.id, nome: nome.slice(0, 160) })); desenhar(true); }, { ok: "Adicionar" }); },
     "tirar-sub": (e) => { Dados.tirar("extras", e.dataset.id); desenhar(true); },
     "tirar-top": (e) => confirmar("Remover tópico?", "Seus resumos continuam no caderno.", () => { Dados.tirar("extras", e.dataset.id); desenhar(true); }, "Remover"),
@@ -663,9 +715,9 @@
       try { await Nuvem.excluirConta(Dados.COLECOES, f.get("senha")); prova = null; localStorage.removeItem("trilha:prova:" + uid); Dados.esquecer(uid); avisar("Conta excluída"); } catch (e) { return erroLogin(e) || "Confirmação cancelada."; }
     }, { ok: "Excluir conta", mal: 1 });
   }
-  const criarArea = (nome, ts) => Dados.por("areas", { nome: nome.trim(), topicos: ts.map((t) => ({ id: Dados.novoId() + Math.random().toString(36).slice(2, 6), nome: t.slice(0, 160) })) });
+  const criarArea = (nome, ts) => Dados.por("areas", { nome: nome.trim(), topicos: ts.map((t) => ({ ...t, id: Dados.novoId() + Math.random().toString(36).slice(2, 6), nome: t.nome.slice(0, 160) })) });
   function marcarCaixas(e, f) { const d = e.closest("details"); $$("input[name=top]", d).forEach((c) => (c.checked = f(c))); contarCaixas(d); }
-  function contarCaixas(d) { const c = $$("input[name=top]", d), n = c.filter((x) => x.checked).length; $(".q", d).textContent = n ? n + " de " + c.length : ""; }
+  function contarCaixas(d) { const c = $$("input[name=top]", d), n = c.filter((x) => x.checked).length; $(".q", d).textContent = n ? n + " de " + c.length : ""; contarQuestoes(); }
   function mostrarErro(f, t) { const p = $(".erro", f); p.textContent = t; p.hidden = !t; }
 
   const F = {
@@ -698,20 +750,40 @@
       });
       leitura = null; ir("#/provas/edital/" + e.id); avisar(l.grade ? "Grade curricular criada" : plural(escolhidas.reduce((s, x) => s + x.tops.length, 0), "tópico criado", "tópicos criados"));
     },
-    meta(f, d) {
+    async meta(f, d) {
       const tops = d.getAll("top"), dias = d.getAll("dias").map(Number);
       if (!dias.length) return "Escolha pelo menos um dia da semana.";
-      if (!tops.length) return "Escolha pelo menos um tópico.";
       const antes = Dados.um("metas", f.dataset.id);
-      const m = Dados.por("metas", { ...(antes || { criada: hoje() }), nome: d.get("nome").trim(), tipo: d.get("tipo"), data: d.get("data"), nivel: d.get("nivel"), dias, max: +d.get("max") || null, tops, edital: f.dataset.edital || null });
+      const dados = { ...(antes || { criada: hoje() }), nome: d.get("nome").trim(), tipo: d.get("tipo"), data: d.get("data"), nivel: d.get("nivel"), dias, max: +d.get("max") || null, edital: f.dataset.edital || null };
+      /* Sem tópicos escolhidos, o app sugere pelo objetivo. */
+      if (!tops.length) {
+        const nome = Sugestoes.assunto(dados.nome).slice(0, 60); if (!nome) return "Escolha um tópico ou diga no objetivo o que quer aprender.";
+        const a = mesmaArea(nome) || (Sugestoes.pronta(nome) && mesmaArea(Sugestoes.pronta(nome).nome));
+        if (a?.topicos.length) { sugestao = { origem: "app", nome: a.nome, titulo: a.nome, topicos: a.topicos.map((t) => ({ id: t.id, nivel: t.nivel, nome: t.nome, subs: t.subs.map((x) => x.nome) })), meta: dados }; return void ir("#/areas/sugestao"); }
+        return void await abrirSugestao(nome[0].toUpperCase() + nome.slice(1), { meta: dados, ...(a ? { area: a.id } : {}) });
+      }
+      const m = Dados.por("metas", { ...dados, tops });
       if (!antes) escolhidos().filter((t) => tops.includes(t)).forEach((t) => marcar(t, { sel: 0 }));
       verAgenda = false; ir("#/plano/" + m.id);
+    },
+    sugestao(f, d) {
+      const s = sugestao, quer = new Set(d.getAll("sug").map(Number)); if (!quer.size) return "Marque pelo menos um tópico.";
+      const usar = s.topicos.filter((t, i) => s.meta || quer.has(i)), limpos = usar.map(({ nivel, nome, subs }) => ({ nivel, nome, subs })); let ids, area = s.area;
+      if (s.origem === "app") ids = usar.map((t) => t.id);
+      else if (area) {
+        const ja = new Map(base().areas.find((a) => a.id === area).topicos.map((t) => [slug(t.nome), t.id]));
+        ids = limpos.map((t) => ja.get(slug(t.nome)) || Dados.por("extras", { area, ...t }).id);
+      } else { const a = criarArea(s.nome, limpos); area = a.id; ids = a.topicos.map((t) => t.id); }
+      sugestao = null;
+      if (!s.meta) { avisar(s.area ? "Tópicos adicionados" : "Área criada"); return void ir("#/areas/" + area); }
+      const m = Dados.por("metas", { ...s.meta, tops: ids.filter((_, i) => quer.has(i)) }); verAgenda = false; ir("#/plano/" + m.id);
     },
     simulado(f, d) {
       const tops = d.getAll("top");
       if (!tops.length) return "Escolha pelo menos um tópico.";
-      const vai = () => comecar(tops, +d.get("n"), d.get("modo"), +d.get("tempo"));
-      if (!tops.some((t) => base().porTop.has(t))) return "Esses tópicos ainda não têm questões. Crie as suas ou escolha outros.";
+      const n = quantas(d), mais = d.get("mais"); if (!(Number.isInteger(n) && n >= 1 && n <= 200)) return "Escreva uma quantidade de 1 a 200 questões.";
+      const vai = () => comecar(tops, n, d.get("modo"), +d.get("tempo"), mais);
+      if (!sortear(tops, 1, mais).ps.length) return "Esses tópicos ainda não têm questões. Crie as suas ou escolha outros.";
       if (prova) confirmar("Começar outro simulado?", "O que está em andamento será descartado.", () => { vai(); }, "Começar"); else vai();
     },
     async entrar(f, d) { try { await Nuvem.entrar(d.get("email").trim(), d.get("senha")); } catch (e) { return erroLogin(e); } },
@@ -729,6 +801,7 @@
   document.addEventListener("change", (e) => {
     const t = e.target, c = t.dataset.c;
     if (t.name === "top" && t.closest(".escolha")) contarCaixas(t.closest("details"));
+    if (t.name === "n" || t.name === "nx" || t.name === "mais") { contarQuestoes(); if (t.value === "outra") $("[name=nx]").focus(); }
     if (c === "sub") { const id = t.dataset.id; t.checked ? Dados.por("subs", { id }) : Dados.tirar("subs", id); desenhar(true); }
     if (c === "ed-cargo") { const er = $(".erro", t.form); if (er) er.textContent = ""; leitura.cargo = t.value === "" ? null : +t.value; filtrarEdital(); }
     if (c === "ed-nivel") { leitura.nivel = t.value; filtrarEdital(); }
@@ -768,6 +841,7 @@
     if (ficar) { $$("main details").forEach((d) => { if (abertos.includes(d.closest("li")?.id || d.dataset.area)) d.open = true; }); scrollTo(0, rol); if (foco) { const x = $$(`[data-c="${foco[0]}"]`).find((x) => x.dataset.id === foco[1]); if (x) { x.focus({ preventScroll: true }); scrollBy(0, x.getBoundingClientRect().top - foco[2]); } } }
     else { scrollTo(0, 0); $("main").focus({ preventScroll: true }); if (q.get("t")) document.getElementById("t-" + q.get("t"))?.scrollIntoView({ block: "center" }); }
     if ($("#r-txt")) { const id = $("#r-txt").dataset.id; Folha.ligar($("#r-txt"), Dados.um("resumos", id).txt, (txt) => { const r = Dados.um("resumos", id); if (r && r.txt !== txt) Dados.por("resumos", { ...r, txt }); }); }
+    contarQuestoes();
     if ($("#quadro")) { ligarQuadro(); pintarMapa(!ficar); }
     clearInterval(relogio);
     if ($("#relogio")) {
@@ -779,13 +853,23 @@
   Dados.quandoMudar(() => { cache = null; agendar(); });
   Dados.quandoEncher(() => avisar("Este aparelho está sem espaço para salvar"));
   Dados.abrir("local"); prova = lerProva();
-  addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; desenhar(); });
+  addEventListener("hashchange", () => { if ($("#janela").open) $("#janela").close(); if (!location.hash.startsWith("#/provas/ler")) leitura = null; if (location.hash !== "#/areas/sugestao") sugestao = null; desenhar(); });
   addEventListener("online", () => sincronizar(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(true); else if (Dados.sujas.size) sincronizar(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => mudarTema(temaSalvo()));
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; if (location.hash === "#/conta") desenhar(true); });
   document.fonts?.load(Mapa.FONTE).then(() => pintarMapa()).catch(() => {});
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    /* Versão nova: recarrega sozinho, menos no meio de um texto ou formulário. */
+    const sw = navigator.serviceWorker; let nova = false, tinha = !!sw.controller;
+    const recarregar = () => { if (nova && !$("#janela").open && !$("#r-txt") && !$("main form") && !leitura && !sugestao) location.reload(); };
+    sw.addEventListener("controllerchange", () => { if (tinha) { nova = true; recarregar(); } tinha = true; });
+    addEventListener("hashchange", recarregar);
+    sw.register("sw.js", { updateViaCache: "none" }).then((r) => {
+      const ver = () => r.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) { recarregar(); ver(); } }); setInterval(ver, 30 * 6e4);
+    }).catch(() => {});
+  }
   if (Nuvem.pronta) {
     Nuvem.observar(async (u) => {
       usuario = u; carregando = false; cache = null;

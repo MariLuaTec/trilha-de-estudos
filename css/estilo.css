@@ -132,6 +132,9 @@ details[open]>summary::before{content:"−"}
 .niveis .pt{width:24px;height:24px;border-width:6px}
 .niveis a[aria-current]{background:var(--tinta);color:var(--papel)}
 .niveis small{opacity:.8}
+.sugestao .marcar{align-items:flex-start;padding:7px 0}
+.sugestao .marcar input{margin-top:3px;flex:none}
+.sugestao small{display:block;line-height:1.45;margin-top:2px}
 .subs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:24px}
 .subs li{display:flex;align-items:center;gap:10px}
 .subs .marcar{flex:1;min-width:0;overflow-wrap:anywhere}
