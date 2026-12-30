@@ -7,6 +7,14 @@
   "scope": "./",
   "id": "./",
   "display": "standalone",
+  "categories": ["education"],
+  "screenshots": [
+    { "src": "icones/tela-celular-1.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Áreas de estudo" },
+    { "src": "icones/tela-celular-2.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Tópicos por nível" },
+    { "src": "icones/tela-celular-3.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Plano de estudo" },
+    { "src": "icones/tela-celular-4.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Simulado" },
+    { "src": "icones/tela-computador.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Áreas de estudo no computador" }
+  ],
   "background_color": "#eef2f6",
   "theme_color": "#eef2f6",
   "icons": [

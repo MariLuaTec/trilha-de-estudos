@@ -215,5 +215,6 @@ dialog input:not([type=checkbox]):not([type=radio]),dialog textarea,dialog selec
   .niveis b{font-size:.85rem}
   .cartao{padding:16px}
 }
+@media (max-width:380px){.menu{padding-left:2px;padding-right:2px;gap:0}.menu a.it{flex-basis:auto;font-size:.65rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{:root,:root[data-tema]{color-scheme:light;--papel:#fff;--tinta:#000;--fraca:#444;--linha:#bbb;--foco:#1f5fd6}.menu,.nao-imprimir,#aviso{display:none!important}.casca{display:block}body{background:#fff;color:#000}main{padding:0;max-width:none}.quadro{height:80vh}}

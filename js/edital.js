@@ -39,7 +39,9 @@
     const borda = (i, p) => i < 6 || i >= p.length - 4;
     for (const p of paginas) for (const k of new Set(p.filter((_, i) => borda(i, p)).map(chave))) conta.set(k, (conta.get(k) || 0) + 1);
     const lim = Math.max(3, paginas.length * 0.3);
-    return paginas.map((p) => p.filter((l, i) => !(borda(i, p) && conta.get(chave(l)) >= lim) && !/^(p[áa]gina\s*)?\d{1,3}(\s*(de|\/)\s*\d{1,3})?$/i.test(l)));
+    /* "2º semestre" no alto da folha também se repete, mas é título de grade curricular. */
+    const fica = (l) => /\b(?:semestre|per[íi]odo|s[ée]rie|m[óo]dulo|termo|fase|etapa)\b/i.test(l) && l.length < 40;
+    return paginas.map((p) => p.filter((l, i) => !(borda(i, p) && !fica(l) && conta.get(chave(l)) >= lim) && !/^(p[áa]gina\s*)?\d{1,3}(\s*(de|\/)\s*\d{1,3})?$/i.test(l)));
   }
 
   /* ---------- arrumar o texto ---------- */

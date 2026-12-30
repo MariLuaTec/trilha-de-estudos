@@ -105,7 +105,7 @@
   const TRILHAS = {
     concurso: { nome: "Concurso", desc: "Disciplinas que aparecem na maioria dos editais.", areas: ["portugues", "raciocinio", "constitucional", "administrativo", "informatica"], links: [P.pci, P.qc, P.kultiviConc, P.saberes, P.evg], cola: "edital" },
     vestibular: { nome: "Vestibular e Enem", desc: "Linguagens, matemática, humanas e natureza.", areas: ["portugues", "literatura", "artes", "matematica", "historia", "geografia", "filosofia", "sociologia", "fisica", "quimica", "biologia"], links: [P.inep, P.fuvest, P.kultiviEnem, P.khan], cola: "edital" },
-    faculdade: { nome: "Prova de faculdade", desc: "Envie ou cole a ementa da disciplina e o app monta os tópicos.", areas: [], links: [P.eaulas, P.univesp, P.khan], cola: "ementa" },
+    faculdade: { nome: "Prova de faculdade", desc: "Envie a grade do curso ou a ementa de uma disciplina e o app monta os tópicos.", areas: [], links: [P.eaulas, P.univesp, P.khan], cola: "ementa" },
   };
   Object.assign(globalThis, { NIVEIS, AREAS, PERGUNTAS, TRILHAS, lerConteudo });
 })();

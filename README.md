@@ -5,7 +5,7 @@ Aplicativo gratuito, em português, para organizar os estudos. Funciona no naveg
 ## O que ele faz
 
 - **Áreas:** 16 áreas, 416 tópicos e quase 3 mil subtópicos, em cinco níveis: básico, médio, avançado, mestre e doutor. Mostra o que falta estudar e indica plataformas gratuitas. Você também pode criar áreas e adicionar tópicos e subtópicos às que já existem.
-- **Provas:** concurso, vestibular e Enem, e prova de faculdade. Envie o PDF do edital ou cole o texto, e o app encontra datas, cargos e disciplinas e cria os tópicos. A leitura acontece no aparelho e o arquivo não é enviado. PDF escaneado, só com imagens, não funciona. Confira sempre os dados no edital oficial.
+- **Provas:** concurso, vestibular e Enem, e prova de faculdade. Envie o PDF do edital, da grade curricular ou da ementa, ou cole o texto, e o app encontra datas, cargos, semestres e disciplinas e cria os tópicos. A leitura acontece no aparelho e o arquivo não é enviado. PDF escaneado, só com imagens, não funciona. Confira sempre os dados no edital oficial.
 - **Simulados:** 1.248 questões próprias, com explicação, e você pode adicionar as suas. O resultado mostra o que já domina e onde focar.
 - **Plano:** informe o objetivo e o prazo, e o app calcula o tempo de estudo por dia e monta a agenda.
 - **Caderno:** resumos e mapas mentais.
