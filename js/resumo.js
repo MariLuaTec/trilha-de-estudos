@@ -25,46 +25,67 @@
     branco: ["Em branco", ""],
   };
 
-  const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/==(.+?)==/g, "<mark>$1</mark>");
-  const TAREFA = /^[-•] \[( |x|X)\] ?(.*)/;
-  function formatar(t) {
-    let h = "", aberto = "";
-    const abre = (k, cls = "") => { if (aberto === k + cls) return; fecha(); h += `<${k}${cls ? ` class="${cls}"` : ""}>`; aberto = k + cls; };
-    const fecha = () => { if (aberto) h += `</${aberto.match(/^(ul|ol|blockquote)/)[0]}>`; aberto = ""; };
-    String(t || "").split("\n").forEach((l, i) => {
-      const m = l.match(/^(#{1,2}) (.+)/), tar = l.match(TAREFA), u = l.match(/^[-•] (.+)/), o = l.match(/^(\d+)[.)] (.+)/), q = l.match(/^> ?(.*)/);
-      if (m) { fecha(); h += `<h${m[1].length + 1}><span>${inl(m[2])}</span></h${m[1].length + 1}>`; }
-      else if (tar) { abre("ul", "tarefas"); h += `<li><label><input type="checkbox" data-c="r-tarefa" data-linha="${i}" ${tar[1] === " " ? "" : "checked"}><span>${inl(tar[2]) || "Sem texto"}</span></label></li>`; }
-      else if (u) { abre("ul"); h += `<li>${inl(u[1])}</li>`; }
-      else if (o) { abre("ol"); h += `<li value="${+o[1]}">${inl(o[2])}</li>`; }
-      else if (q) { if (q[1].trim()) { abre("blockquote"); h += `<p>${inl(q[1])}</p>`; } }
-      else { fecha(); if (l.trim()) h += `<p>${inl(l)}</p>`; }
+  /* O texto é guardado com sinais simples, uma linha por vez:
+     # título, ## subtítulo, - lista, 1. numerada, - [ ] tarefa, > quadro, **negrito**, *itálico* e ==marca-texto==.
+     Quem usa não vê os sinais. Um sinal que faz parte do texto leva uma barra invertida antes. */
+  const MARCAS = { "**": "b", "*": "i", "==": "m" };
+  function trechos(s) {
+    const ps = String(s).match(/\\[!-\/:-@\[-`{-~•]|\*\*|\*|==|[^\\*=]+|[\s\S]/g) || [], falta = {}, liga = { b: 0, i: 0, m: 0 }, r = [];
+    for (const p of ps) if (MARCAS[p]) falta[p] = (falta[p] || 0) + 1;
+    /* Um sinal sem par é texto comum. */
+    const sobra = Object.fromEntries(Object.entries(falta).map(([k, n]) => [k, n % 2 === 1]));
+    for (const p of ps) {
+      if (MARCAS[p]) { falta[p]--; if (falta[p] || !sobra[p]) { liga[MARCAS[p]] ^= 1; continue; } }
+      juntar(r, { x: p.length === 2 && p[0] === "\\" ? p[1] : p, ...liga });
+    }
+    return r;
+  }
+  function juntar(r, t) { const u = r[r.length - 1]; if (!t.x) return; if (u && !u.b === !t.b && !u.i === !t.i && !u.m === !t.m) u.x += t.x; else r.push({ x: t.x, b: t.b ? 1 : 0, i: t.i ? 1 : 0, m: t.m ? 1 : 0 }); }
+  function ler(txt) {
+    let n = 0;
+    return String(txt || "").split("\n").map((l) => {
+      let m, t = "p", resto = l, mais = {};
+      if ((m = l.match(/^(#{1,2}) (.*)/))) { t = m[1].length === 1 ? "t" : "s"; resto = m[2]; }
+      else if ((m = l.match(/^[-•] \[([ xX])\](?: (.*))?$/))) { t = "tar"; mais.ok = m[1] !== " "; resto = m[2] || ""; }
+      else if ((m = l.match(/^[-•] (.*)/))) { t = "li"; resto = m[1]; }
+      else if ((m = l.match(/^(\d{1,3})[.)] (.*)/)) && (+m[1] === 1 || +m[1] === n + 1)) { t = "num"; resto = m[2]; }
+      else if ((m = l.match(/^> ?(.*)/))) { t = "q"; resto = m[1]; }
+      return { t, ...mais, r: trechos(resto), _n: (n = t === "num" ? n + 1 : t === "p" && !resto.trim() ? n : 0) };
     });
-    fecha(); return h || '<p class="fraco">Este resumo está vazio.</p>';
+  }
+  const escapar = (x) => x.replace(/[\\*]/g, "\\$&").replace(/=(?==)|^=|=$/g, "\\=");
+  function escrever(ls) {
+    let n = 0;
+    return ls.map((l) => {
+      let s = "", liga = { b: 0, i: 0, m: 0 };
+      const muda = (p) => { for (const [k, c] of Object.entries(MARCAS)) if (!!liga[c] !== !!p[c]) { s += k; liga[c] = p[c]; } };
+      for (const p of l.r) { muda(p); s += escapar(p.x); }
+      muda({});
+      n = l.t === "num" ? n + 1 : l.t === "p" && !s.trim() ? n : 0;
+      if (l.t === "p") return s.replace(/^(\d{1,3})(?=[.)] )/, "$1\\").replace(/^(?=#{1,2} |[-•] |>)/, "\\");
+      return { t: "# ", s: "## ", li: "- ", num: n + ". ", tar: l.ok ? "- [x] " : "- [ ] ", q: "> " }[l.t] + s;
+    }).join("\n");
+  }
+  /* Cor que identifica o marca-texto dentro da folha de escrita. O estilo troca pela cor certa do tema. */
+  const COR_MARCA = "rgb(255, 224, 102)";
+  const inl = (r) => r.map((p) => { let h = esc(p.x); if (p.m) h = `<span style="background-color:${COR_MARCA}">${h}</span>`; if (p.i) h = `<i>${h}</i>`; return p.b ? `<b>${h}</b>` : h; }).join("");
+  const abre = (l) => `class="l" data-t="${l.t}"${l.t === "num" ? ` data-n="${l._n}"` : ""}${l.t === "tar" && l.ok ? ' data-ok="1"' : ""}`;
+  /* As duas telas usam as mesmas linhas e o mesmo estilo, para escrever e ler ficarem iguais. */
+  const editavel = (txt) => ler(txt).map((l) => `<div ${abre(l)}>${inl(l.r) || "<br>"}</div>`).join("");
+  function formatar(txt) {
+    if (!String(txt || "").trim()) return '<p class="fraco">Este resumo está vazio.</p>';
+    return ler(txt).map((l, i) => {
+      const h = inl(l.r) || "<br>", tag = { t: "h2", s: "h3" }[l.t] || "div";
+      return `<${tag} ${abre(l)}>${l.t === "tar" ? `<label><input type="checkbox" data-c="r-tarefa" data-linha="${i}" ${l.ok ? "checked" : ""}>${h}</label>` : h}</${tag}>`;
+    }).join("");
   }
   /* Marca ou desmarca a tarefa que está na linha i. */
-  const marcarTarefa = (t, i, feita) => t.split("\n").map((l, k) => (k === i && TAREFA.test(l) ? l.replace(/\[[ xX]\]/, feita ? "[x]" : "[ ]") : l)).join("\n");
-  const limpo = (t) => String(t || "").replace(/^(#{1,2} |[-•] \[[ xX]\] ?|[-•] ?|> ?)/gm, "").replace(/\*|==/g, "").replace(/\s+/g, " ").trim();
+  const marcarTarefa = (t, i, feita) => escrever(ler(t).map((l, k) => (k === i && l.t === "tar" ? { ...l, ok: feita } : l)));
+  const cru = (l) => l.r.map((p) => p.x).join("");
+  const limpo = (t) => ler(t).map(cru).join(" ").replace(/\s+/g, " ").trim();
+  /* Texto para baixar, sem os sinais. */
+  const puro = (t) => ler(t).map((l) => ({ li: "• ", num: l._n + ". ", tar: l.ok ? "[x] " : "[ ] " }[l.t] || "") + cru(l)).join("\n");
 
-  /* Botões de formatação: marca o trecho escolhido ou o começo das linhas. Devolve o novo trecho e a seleção. */
-  const BOTOES = { titulo: ["Título", "# "], sub: ["Subtítulo", "## "], negrito: ["Negrito", "**"], italico: ["Itálico", "*"], marca: ["Marca-texto", "=="], lista: ["Lista", "- "], num: ["Lista numerada", "1. "], tarefa: ["Tarefa", "- [ ] "], quadro: ["Quadro", "> "] };
-  function aplicar(txt, ini, fim, qual) {
-    const s = BOTOES[qual][1];
-    if (/^(negrito|italico|marca)$/.test(qual)) {
-      while (fim > ini && /\s/.test(txt[fim - 1])) fim--;
-      while (ini < fim && /\s/.test(txt[ini])) ini++;
-      const meio = txt.slice(ini, fim), n = s.length;
-      const fora = txt.slice(ini - n, ini) === s && txt.slice(fim, fim + n) === s && !(qual === "italico" && txt.slice(ini - 2, ini) === "**" && txt.slice(ini - 3, ini) !== "***");
-      if (fora && ini >= n) return { de: ini - n, ate: fim + n, novo: meio, ini: ini - n, fim: fim - n };
-      const novo = meio.split("\n").map((l) => { const p = l.match(/^(#{1,2} |[-•] \[[ xX]\] |[-•] |\d+[.)] |> )?(.*)$/); return p[2] || !meio ? (p[1] || "") + s + p[2] + s : l; }).join("\n");
-      return { de: ini, ate: fim, novo, ini: meio.includes("\n") ? ini : ini + n, fim: meio.includes("\n") ? ini + novo.length : fim + n };
-    }
-    const de = txt.lastIndexOf("\n", ini - 1) + 1, f = txt.indexOf("\n", Math.max(fim - (fim > ini && txt[fim - 1] === "\n" ? 1 : 0), de)), ate = f < 0 ? txt.length : f;
-    const INICIO = /^(#{1,2} |[-•] \[[ xX]\] |[-•] |\d+[.)] |> )/, ls = txt.slice(de, ate).split("\n");
-    const ja = (l) => { const p = l.match(INICIO)?.[0] || ""; return qual === "num" ? /^\d/.test(p) : qual === "tarefa" ? p.includes("[") : p === s; };
-    const tirar = ls.every(ja); let n = 0;
-    const novo = ls.map((l) => (ls.length > 1 && !l.trim() ? l : (tirar ? "" : qual === "num" ? ++n + ". " : s) + l.replace(INICIO, ""))).join("\n");
-    return { de, ate, novo, ini: ls.length > 1 ? de : de + novo.length, fim: de + novo.length };
-  }
-  globalThis.Resumo = { OPCOES, MODELOS, BOTOES, visual, atributos, formatar, marcarTarefa, limpo, aplicar };
+  const BOTOES = { t: ["Título"], s: ["Subtítulo"], b: ["Negrito"], i: ["Itálico"], m: ["Marca", "Marca-texto"], li: ["Lista"], num: ["Numerada", "Lista numerada"], tar: ["Tarefa"], q: ["Quadro"] };
+  globalThis.Resumo = { OPCOES, MODELOS, BOTOES, COR_MARCA, visual, atributos, ler, escrever, editavel, formatar, marcarTarefa, limpo, puro, juntar };
 })();

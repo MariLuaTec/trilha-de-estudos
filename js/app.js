@@ -379,8 +379,9 @@
     : `<div class="lado"><button class="bt" data-a="salvar-modelo" data-id="${esc(id)}">Salvar como modelo</button><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>
     <form class="cartao" data-id="${esc(id)}" data-f="nada"><label class="campo">Título<input data-c="r-titulo" maxlength="120" value="${esc(r.titulo)}"></label>
     <label class="campo">Tópico<select data-c="r-top"><option value="">Nenhum</option>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${r.top === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label>
-    <div class="sec"><label for="r-txt" class="rot">Resumo</label><div class="formata" role="group" aria-label="Formatar texto">${Object.entries(Resumo.BOTOES).map(([k, [n]]) => `<button type="button" class="bt" data-a="formata" data-q="${k}">${n}</button>`).join("")}</div>
-    <textarea id="r-txt" class="folha" ${Resumo.atributos(v)} data-c="r-txt" rows="16" aria-describedby="r-aj">${esc(r.txt)}</textarea><small id="r-aj" class="fraco">Escolha um trecho e toque em um botão. Os sinais, como # e **, somem em Ler. Tudo é salvo enquanto você escreve.</small></div></form>`}`;
+</form>
+    <section class="sec escrita"><h2 id="r-rot">Resumo</h2><div class="formata" role="group" aria-label="Formatar texto">${Object.entries(Resumo.BOTOES).map(([k, [n, longo]]) => `<button type="button" class="bt" data-a="formata" data-q="${k}" aria-pressed="false" ${longo ? `aria-label="${longo}"` : ""}><span>${n}</span></button>`).join("")}</div>
+    <article class="cartao folha" ${Resumo.atributos(v)}><div id="r-txt" class="texto" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="r-rot" aria-describedby="r-aj" spellcheck="true" data-id="${esc(id)}"></div></article><p id="r-aj" class="fraco pq">Escolha um trecho e toque em um botão, ou toque no botão e escreva. Tudo é salvo enquanto você escreve.</p></section>`}`;
   }
   const listaModelos = () => [...Object.entries(Resumo.MODELOS).map(([id, [nome, txt]]) => ({ id, nome, txt })), ...Dados.todos("modelos").sort((a, b) => a.nome.localeCompare(b.nome))];
   function mudarVisual(ids, est) { for (const id of ids) { const r = Dados.um("resumos", id); if (r) Dados.por("resumos", { ...r, est }); } }
@@ -520,7 +521,7 @@
     } finally { ocupado = false; }
   }
   const agendar = () => { if (!usuario) return; clearTimeout(espera); espera = setTimeout(() => sincronizar(), 2500); };
-  const digitando = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || $("#janela").open || /^#\/(plano\/novo|caderno\/mapa\/|simulados\/?($|\?)|simulados\/fazer|provas\/ler)/.test(location.hash) || location.hash.includes("editar=1");
+  const digitando = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable || $("#janela").open || /^#\/(plano\/novo|caderno\/mapa\/|simulados\/?($|\?)|simulados\/fazer|provas\/ler)/.test(location.hash) || location.hash.includes("editar=1");
 
   /* ---------- janelas e avisos ---------- */
   let tAviso;
@@ -585,16 +586,10 @@
     "visual-padrao": (e) => { Dados.por("gostos", { ...Dados.um("gostos", "resumo"), id: "resumo", est: Resumo.visual(Dados.um("resumos", e.dataset.id).est) }); avisar("Os próximos resumos vão começar assim"); },
     "visual-todos": (e) => confirmar("Usar em todos os resumos?", "O visual de cada resumo será trocado por este. Os textos não mudam.", () => { const est = Resumo.visual(Dados.um("resumos", e.dataset.id).est); mudarVisual(Dados.todos("resumos").map((r) => r.id), est); Dados.por("gostos", { ...Dados.um("gostos", "resumo"), id: "resumo", est }); avisar("Visual usado em todos os resumos"); }, "Usar em todos"),
     "visual-limpar": (e) => { mudarVisual([e.dataset.id], Resumo.visual()); desenhar(true); },
-    formata: (e) => {
-      const c = $("#r-txt"), r = Resumo.aplicar(c.value, c.selectionStart, c.selectionEnd, e.dataset.q);
-      c.focus(); c.setSelectionRange(r.de, r.ate);
-      /* insertText mantém o desfazer do teclado. */
-      if (!(r.novo ? document.execCommand("insertText", false, r.novo) : document.execCommand("delete"))) { c.setRangeText(r.novo, r.de, r.ate); salvarResumo(c); }
-      c.setSelectionRange(r.ini, r.fim);
-    },
+    formata: (e) => Folha.formatar(e.dataset.q),
     "tirar-resumo": (e) => confirmar("Excluir resumo?", "Isso não pode ser desfeito.", () => { Dados.tirar("resumos", e.dataset.id); ir("#/caderno"); }, "Excluir"),
     imprimir: () => print(),
-    "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + r.txt], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
+    "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + Resumo.puro(r.txt)], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
     "novo-mapa": () => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id); }, { ok: "Criar mapa" }),
     "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome + (niveisDe(a).length > 1 ? ": " + NOMES[+e.dataset.nivel].toLowerCase() : ""), f: (niveisDe(a).length > 1 ? doNivel(a, +e.dataset.nivel) : a.topicos).slice(0, 40).map((t) => ({ id: Dados.novoId(), t: t.nome, f: t.subs.slice(0, 12).map((x) => ({ id: Dados.novoId(), t: x.nome, f: [] })) })) } }).id); },
     "no-filho": () => novoNo(false), "no-irmao": () => novoNo(true),
@@ -703,7 +698,7 @@
     if (c === "r-tarefa") { const r = Dados.um("resumos", t.closest(".texto").dataset.id); if (r) Dados.por("resumos", { ...r, txt: Resumo.marcarTarefa(r.txt, +t.dataset.linha, t.checked) }); }
   });
   document.addEventListener("input", (e) => {
-    if (/^r-(titulo|txt)$/.test(e.target.dataset.c || "")) salvarResumo(e.target);
+    if (e.target.dataset.c === "r-titulo") salvarResumo(e.target);
     if (e.target.id === "no-txt") { mudarMapa((r, { no }) => (no.t = e.target.value)); pintarMapa(); }
   });
   function salvarResumo(el) { const r = Dados.um("resumos", el.closest("form").dataset.id); if (r) Dados.por("resumos", { ...r, [el.dataset.c.slice(2)]: el.value }); }
@@ -721,9 +716,10 @@
     const foco = ficar && document.activeElement?.dataset?.c ? [document.activeElement.dataset.c, document.activeElement.dataset.id, document.activeElement.getBoundingClientRect().top] : null;
     const html = T[nome](id, q, sub);
     app.innerHTML = `<div class="casca"><nav class="menu" aria-label="Principal"><div class="marca"><img src="icones/icone.svg" alt=""> Trilha</div><button class="tema" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><span>${rotuloTema()}</span></button>${MENU.map(([k, r]) => `<a class="it ${k === "conta" ? "conta" : ""}" href="#/${k}" ${k === nome ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${r}</a>`).join("")}</nav><main tabindex="-1">${html}</main></div>`;
-    document.title = ($("h1")?.textContent || "Início") + " | Trilha de Estudos";
+    document.title = ($("h1")?.textContent || $('[data-c="r-titulo"]')?.value || "Início") + " | Trilha de Estudos";
     if (ficar) { $$("main details").forEach((d) => { if (abertos.includes(d.closest("li")?.id || d.dataset.area)) d.open = true; }); scrollTo(0, rol); if (foco) { const x = $$(`[data-c="${foco[0]}"]`).find((x) => x.dataset.id === foco[1]); if (x) { x.focus({ preventScroll: true }); scrollBy(0, x.getBoundingClientRect().top - foco[2]); } } }
     else { scrollTo(0, 0); $("main").focus({ preventScroll: true }); if (q.get("t")) document.getElementById("t-" + q.get("t"))?.scrollIntoView({ block: "center" }); }
+    if ($("#r-txt")) { const id = $("#r-txt").dataset.id; Folha.ligar($("#r-txt"), Dados.um("resumos", id).txt, (txt) => { const r = Dados.um("resumos", id); if (r && r.txt !== txt) Dados.por("resumos", { ...r, txt }); }); }
     if ($("#quadro")) { ligarQuadro(); pintarMapa(!ficar); }
     clearInterval(relogio);
     if ($("#relogio")) {
