@@ -34,7 +34,7 @@ main{padding:32px clamp(16px,4vw,48px) 64px;max-width:1080px;width:100%;display:
 .sec{display:flex;flex-direction:column;gap:14px}
 .lado{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .entre{justify-content:space-between}
-.cartao{background:var(--papel);border-radius:var(--raio);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.cartao{background:var(--papel);border:1.5px solid var(--borda);border-radius:var(--raio);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
 .faixa{background:var(--meiof);border-radius:var(--raio);padding:14px 18px;display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .vazio{padding:26px 20px;border:2px dashed var(--linha);border-radius:var(--raio);display:flex;flex-direction:column;gap:12px;align-items:flex-start}
@@ -70,7 +70,13 @@ legend{font-weight:650;padding:0;margin-bottom:8px}
 
 /* linhas de metrô */
 .cod{display:inline-grid;place-items:center;min-width:38px;height:28px;padding:2px 7px 0;border-radius:7px;background:var(--cor);color:#fff;font-weight:800;font-size:.9rem;letter-spacing:.02em;flex:none}
-.area{text-decoration:none;color:inherit;transition:transform .15s}
+.cod svg{width:19px;height:19px;margin-top:-2px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.area{text-decoration:none;color:inherit;transition:transform .15s;border-color:color-mix(in srgb,var(--cor,var(--borda)) 55%,var(--borda));box-shadow:0 1px 4px #0000001a}
+.icones{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;max-height:min(46vh,380px);overflow:auto;padding:3px}
+.icones label{position:relative;cursor:pointer}.icones input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.icones span{display:grid;place-items:center;height:46px;border:1.5px solid var(--linha);border-radius:10px;font-weight:700;font-size:.85rem}
+.icones label:hover span{border-color:var(--tinta)}.icones input:checked+span{background:var(--tinta);color:var(--papel);border-color:var(--tinta)}.icones input:focus-visible+span{outline:3px solid var(--foco);outline-offset:1px}
+.icones svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .area:hover{transform:translateY(-2px)}
 .area h2{flex:1;min-width:0}
 .via{display:flex;align-items:center;justify-content:space-between;position:relative;height:18px}
@@ -112,7 +118,7 @@ details[open]>summary::before{content:"−"}
 .cartao>.acoes{background:var(--papel);margin:-10px 0 0}
 
 /* escolha de tópicos */
-.escolha{display:flex;flex-direction:column;border:2px solid var(--linha);border-radius:12px;max-height:440px;overflow:auto}
+.escolha{display:flex;flex-direction:column;border:2px solid var(--borda);border-radius:12px;max-height:440px;overflow:auto}
 .escolha details{border-bottom:1px solid var(--linha);padding:4px 14px}
 .escolha details:last-child{border:0}
 .escolha summary{color:var(--tinta);width:100%;min-height:46px}
@@ -234,7 +240,7 @@ article.folha[data-folha=pautada] .texto{background:linear-gradient(transparent 
 fieldset.opcoes{border:0;padding:0;margin:0;min-width:0;display:flex;flex-flow:row wrap;gap:8px}.opcoes legend{font-weight:750;padding:0;margin-bottom:8px}
 .opcoes label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:2px solid var(--linha);border-radius:10px;cursor:pointer}.opcoes label:has(:checked){border-color:var(--tinta);font-weight:700}
 .amostra{width:20px;height:20px;border-radius:50%;border:1px solid var(--linha)}.amostra[data-cor]{background:var(--cor)}
-.pasta{display:flex;flex-direction:row;align-items:center;gap:14px}.pasta svg{width:34px;height:34px;flex:none;fill:var(--sinal);stroke:var(--tinta);stroke-width:1.6;stroke-linejoin:round}.pasta span{min-width:0;overflow-wrap:anywhere}:root[data-tema=escuro] .pasta svg{stroke:var(--papel)}
+.pasta{display:flex;flex-direction:row;align-items:center;gap:14px}.pasta svg{width:34px;height:34px;flex:none;fill:var(--sinal);stroke:var(--tinta);stroke-width:1.6;stroke-linejoin:round}.pasta .fig{position:relative;flex:none;width:44px;height:44px}.pasta .fig svg{position:absolute;inset:0;width:44px;height:44px}.pasta .fig svg+svg{inset:16px 11px auto;width:22px;height:22px;fill:none;stroke:#1f1e1c;stroke-width:2.2;stroke-linecap:round}.pasta span{min-width:0;overflow-wrap:anywhere}:root[data-tema=escuro] .pasta .fig svg:first-child{stroke:var(--papel)}
 .modelos{list-style:none;margin:0}
 
 /* entrada */

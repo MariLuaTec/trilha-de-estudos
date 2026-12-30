@@ -11,7 +11,7 @@ Aplicativo gratuito, em português, para organizar os estudos. Funciona no naveg
 - **Plano:** informe o objetivo e o prazo, e o app calcula o tempo de estudo por dia e monta a agenda.
 - **Caderno:** resumos e mapas mentais. Em cada resumo você escolhe cores, tipo de folha, letra, tamanho e estilo dos títulos, formata o texto por botões pode criar os seus modelos e separar os resumos em pastas.
 - **Conta:** login com Google ou e-mail e sincronização entre aparelhos.
-- **Aparência:** modo claro, modo escuro ou igual ao do aparelho.
+- **Aparência:** ícones à escolha em cada área e pasta, modo claro, modo escuro ou igual ao do aparelho.
 
 ### Como o domínio é medido
 
@@ -47,4 +47,4 @@ npm run testar
 npm run montar   # gera js/nuvem.js a partir de ferramentas/nuvem.src.js
 ```
 
-Para adicionar conteúdo, veja [CONTRIBUINDO.md](CONTRIBUINDO.md). A fonte Overpass usa a licença [OFL](fontes/OFL-Overpass.txt). A leitura de PDF usa o [pdf.js](https://mozilla.github.io/pdf.js/), com licença [Apache 2.0](bibliotecas/pdfjs/LICENSE).
+Para adicionar conteúdo, veja [CONTRIBUINDO.md](CONTRIBUINDO.md). Os ícones das áreas e das pastas são do [Lucide](https://lucide.dev), com licença [ISC](icones/LICENSE-Lucide.txt). A fonte Overpass usa a licença [OFL](fontes/OFL-Overpass.txt). A leitura de PDF usa o [pdf.js](https://mozilla.github.io/pdf.js/), com licença [Apache 2.0](bibliotecas/pdfjs/LICENSE).

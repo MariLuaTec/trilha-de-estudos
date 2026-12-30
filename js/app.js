@@ -63,13 +63,23 @@
     plano: '<path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4"/>', caderno: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M12 8h4M12 12h4"/>', conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   };
   const MENU = [["inicio", "Início"], ["areas", "Áreas"], ["provas", "Provas"], ["simulados", "Simulados"], ["plano", "Plano"], ["caderno", "Caderno"], ["conta", "Conta"]];
-  const cod = (a) => `<span class="cod" style="--cor:${a.cor}" aria-hidden="true">${esc(a.cod)}</span>`;
+  const desenho = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES.get(id).svg}</svg>`;
+  /* Sem escolha da pessoa, o nome da área indica o ícone: vale a última palavra reconhecida. */
+  const palpites = new Map();
+  function palpite(nome) {
+    if (!palpites.has(nome)) { const k = Edital.limpo(nome), a = [...ICONES].map(([id, x]) => [id, x.usos && k.match(x.usos)]).filter(([, m]) => m).sort(([, m], [, n]) => n.index - m.index || n[0].length - m[0].length); palpites.set(nome, a[0]?.[0] || ""); }
+    return palpites.get(nome);
+  }
+  const iconeDe = (a) => { const id = Dados.um("gostos", "icone-" + a.id)?.icone ?? palpite(a.nome); return ICONES.has(id) ? id : ""; };
+  const cod = (a) => { const i = iconeDe(a); return `<span class="cod" data-cod="${esc(a.cod)}" style="--cor:${a.cor}" aria-hidden="true">${i ? desenho(i) : esc(a.cod)}</span>`; };
+  const PASTA = '<path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+  const figPasta = (p) => `<span class="fig"><svg viewBox="0 0 24 24" aria-hidden="true">${PASTA}</svg>${ICONES.has(p.icone) ? desenho(p.icone) : ""}</span>`;
   const via = (a) => { const ns = niveisDe(a), pts = ns.length > 1 ? ns.map((n) => resumoSit(doNivel(a, n))) : a.topicos.slice(0, 16).map((t) => base().sit.get(t.id)); return `<div class="via" style="--cor:${a.cor}" aria-hidden="true">${pts.map((p) => `<span class="pt ${p}"></span>`).join("")}</div>`; };
   const et = (s) => `<span class="et ${s}">${SIT[s]}</span>`;
   const links = (ls) => `<ul class="links">${ls.map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><small>${esc(d)}</small></li>`).join("")}</ul>`;
   const cartaoArea = (a) => {
     const n = contagem(a), f = a.topicos.length - n, ns = niveisDe(a), at = nivelAtual(a), dn = doNivel(a, at);
-    return `<a class="cartao area" href="#/areas/${esc(a.id)}"><div class="lado">${cod(a)}<h2>${esc(a.nome)}</h2></div>${via(a)}<p class="fraco">${!f ? "Todos os tópicos dominados" : ns.length > 1 ? `${NOMES[at]}: ${dn.filter((t) => base().sit.get(t.id) === "dominado").length} de ${dn.length}. Ao todo, faltam ${f} tópicos.` : "Faltam " + f + " de " + plural(a.topicos.length, "tópico", "tópicos")}</p></a>`;
+    return `<a class="cartao area" style="--cor:${a.cor}" href="#/areas/${esc(a.id)}"><div class="lado">${cod(a)}<h2>${esc(a.nome)}</h2></div>${via(a)}<p class="fraco">${!f ? "Todos os tópicos dominados" : ns.length > 1 ? `${NOMES[at]}: ${dn.filter((t) => base().sit.get(t.id) === "dominado").length} de ${dn.length}. Ao todo, faltam ${f} tópicos.` : "Faltam " + f + " de " + plural(a.topicos.length, "tópico", "tópicos")}</p></a>`;
   };
   const topicoLinha = (id) => { const t = base().tops.get(id); return t ? `${cod(t.area)} <span class="nome">${esc(t.nome)}${t.nivel > 1 ? ` <small class="fraco">${NOMES[t.nivel]}</small>` : ""}</span>` : ""; };
 
@@ -151,7 +161,7 @@
     const lista = tops.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
     const sel = new Set(escolhidos()), n = contagem(a), end = (k, f) => `#/areas/${esc(id)}?n=${k}${f === "todos" ? "" : "&so=" + f}`;
     return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
-    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button>${a.minha && !ed ? `<button class="bt" data-a="sugerir" data-area="${esc(id)}">Sugerir tópicos</button>` : ""}<button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? (ed.grade ? "semestre" : "disciplina") : "área"}</button>` : ""}</div></div>
+    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button>${a.minha && !ed ? `<button class="bt" data-a="sugerir" data-area="${esc(id)}">Sugerir tópicos</button>` : ""}<button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button><button class="bt" data-a="icone" data-area="${esc(id)}">Escolher ícone</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? (ed.grade ? "semestre" : "disciplina") : "área"}</button>` : ""}</div></div>
     ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}
     ${varios ? `<nav class="niveis" aria-label="Nível" style="--cor:${a.cor}">${ns.map((k) => { const ts = doNivel(a, k), d = ts.filter((t) => b.sit.get(t.id) === "dominado").length; return `<a href="${end(k, so)}" ${k === nv ? 'aria-current="true"' : ""}><span class="pt ${resumoSit(ts)}" aria-hidden="true"></span><b>${NOMES[k]}</b><small class="num">${d} de ${ts.length}</small></a>`; }).join("")}</nav>` : ""}
     <section class="sec"><div class="lado entre"><div><h2>${varios ? "Tópicos do nível " + NOMES[nv].toLowerCase() : "Tópicos"}</h2>${varios ? `<p class="fraco">${NIVEIS[nv][1]}.</p>` : ""}</div><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="${end(nv, k)}">${r}</a>`).join("")}</div></div>
@@ -419,7 +429,7 @@
     }
     const lista = soltos.length ? `<div class="grade">${soltos.map(cartaoResumo).join("")}</div>` : "";
     return `${topo}
-    ${ps.length ? `<section class="sec"><h2>Pastas</h2><div class="grade">${ps.map((p) => `<a class="cartao item pasta" href="#/caderno/pasta/${esc(p.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span><h3>${esc(p.nome)}</h3><p class="fraco pq">${plural(resumosDe(p.id).length, "resumo", "resumos")}</p></span></a>`).join("")}</div></section>${lista ? `<section class="sec"><h2>Sem pasta</h2>${lista}</section>` : ""}`
+    ${ps.length ? `<section class="sec"><h2>Pastas</h2><div class="grade">${ps.map((p) => `<a class="cartao item pasta" href="#/caderno/pasta/${esc(p.id)}">${figPasta(p)}<span><h3>${esc(p.nome)}</h3><p class="fraco pq">${plural(resumosDe(p.id).length, "resumo", "resumos")}</p></span></a>`).join("")}</div></section>${lista ? `<section class="sec"><h2>Sem pasta</h2>${lista}</section>` : ""}`
     : lista || `<div class="vazio"><p>Escreva com as suas palavras o que aprendeu. Isso ajuda a fixar.</p></div>`}
     ${ms.length ? `<section class="sec"><h2>Meus modelos</h2><ul class="modelos cartao">${ms.map((m) => `<li class="lado entre"><b>${esc(m.nome)}</b><span class="lado"><button class="bt" data-a="novo-resumo" data-modelo="${esc(m.id)}" aria-label="Usar modelo ${esc(m.nome)}">Usar</button><button class="bt mal" data-a="tirar-modelo" data-id="${esc(m.id)}" aria-label="Excluir modelo ${esc(m.nome)}">Excluir</button></span></li>`).join("")}</ul></section>` : ""}`;
   };
@@ -427,8 +437,8 @@
     const p = Dados.um("pastas", id);
     if (!p) return naoAchei("Essa pasta não existe mais.", "#/caderno", "Ver caderno");
     const l = resumosDe(id);
-    return `<div class="topo"><a href="#/caderno">Caderno</a><h1>${esc(p.nome)}</h1><p class="fraco">${plural(l.length, "resumo", "resumos")}</p></div>
-    <div class="lado"><button class="bt pri" data-a="novo-resumo" data-pasta="${esc(id)}">Novo resumo</button><button class="bt" data-a="encher-pasta" data-id="${esc(id)}">Escolher resumos</button><button class="bt" data-a="nova-pasta" data-id="${esc(id)}">Mudar nome</button><button class="bt mal" data-a="tirar-pasta" data-id="${esc(id)}">Excluir pasta</button></div>
+    return `<div class="topo"><a href="#/caderno">Caderno</a><div class="lado pasta">${figPasta(p)}<h1>${esc(p.nome)}</h1></div><p class="fraco">${plural(l.length, "resumo", "resumos")}</p></div>
+    <div class="lado"><button class="bt pri" data-a="novo-resumo" data-pasta="${esc(id)}">Novo resumo</button><button class="bt" data-a="encher-pasta" data-id="${esc(id)}">Escolher resumos</button><button class="bt" data-a="nova-pasta" data-id="${esc(id)}">Mudar nome</button><button class="bt" data-a="icone" data-pasta="${esc(id)}">Escolher ícone</button><button class="bt mal" data-a="tirar-pasta" data-id="${esc(id)}">Excluir pasta</button></div>
     ${l.length ? `<div class="grade">${l.map(cartaoResumo).join("")}</div>` : '<div class="vazio"><p>Esta pasta está vazia. Crie um resumo aqui ou escolha resumos que você já tem.</p></div>'}`;
   }
   const guardarEm = (r, pasta) => Dados.por("resumos", { ...r, pasta });
@@ -635,7 +645,7 @@
     "novo-sub": (e) => { const t = base().tops.get(e.dataset.id); janela(`<h2>Adicionar subtópicos</h2><p class="fraco">${esc(t.nome)}</p><label class="campo">Subtópicos<textarea name="t" rows="5" required></textarea><small>Um por linha.</small></label>`, (f) => { const ja = new Set(t.subs.map((x) => slug(x.nome))), ls = linhas(f.get("t")).filter((x) => slug(x) && !ja.has(slug(x))); if (!ls.length) return "Escreva pelo menos um subtópico que ainda não esteja na lista."; ls.forEach((nome) => Dados.por("extras", { area: t.area.id, pai: t.id, nome: nome.slice(0, 160) })); desenhar(true); }, { ok: "Adicionar" }); },
     "tirar-sub": (e) => { Dados.tirar("extras", e.dataset.id); desenhar(true); },
     "tirar-top": (e) => confirmar("Remover tópico?", "Seus resumos continuam no caderno.", () => { Dados.tirar("extras", e.dataset.id); desenhar(true); }, "Remover"),
-    "tirar-area": (e) => confirmar("Remover área?", "A área e os tópicos dela saem dos seus planos. Os resumos continuam no caderno.", () => { Dados.tirar("areas", e.dataset.area); ir("#/areas"); }, "Remover"),
+    "tirar-area": (e) => confirmar("Remover área?", "A área e os tópicos dela saem dos seus planos. Os resumos continuam no caderno.", () => { Dados.tirar("areas", e.dataset.area); if (Dados.um("gostos", "icone-" + e.dataset.area)) Dados.tirar("gostos", "icone-" + e.dataset.area); ir("#/areas"); }, "Remover"),
     praticar: (e) => comecar([e.dataset.id], 10, "hora", 0),
     "nova-perg": (e) => janela(`<h2>Criar questões</h2><label class="campo">Tópico<select name="top" required>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${t.id === e.dataset.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label><label class="campo">Questões<textarea name="t" rows="10" required placeholder="? Qual é a capital do Brasil?&#10;+ Brasília | Rio de Janeiro | Salvador | São Paulo&#10;= Brasília é a capital desde 1960."></textarea><small>Comece a pergunta com ?, as alternativas com + e a explicação com =. A primeira alternativa é a certa; o app mistura a ordem. Você pode colar várias de uma vez.</small></label>`, (f) => {
       const ps = lerConteudo(f.get("t"), "").perguntas;
@@ -664,6 +674,16 @@
     "salvar-modelo": (e) => { const r = Dados.um("resumos", e.dataset.id); janela(`<h2>Salvar como modelo</h2><p>O texto e o visual deste resumo viram um ponto de partida para outros.</p><label class="campo">Nome do modelo<input name="n" required maxlength="60"></label>`, (f) => { if (!f.get("n").trim()) return "Escreva um nome."; Dados.por("modelos", { nome: f.get("n").trim(), txt: r.txt || "", est: Resumo.visual(r.est) }); avisar("Modelo salvo no caderno"); }); },
     "tirar-modelo": (e) => confirmar("Excluir modelo?", "Os resumos feitos com ele continuam no caderno.", () => { Dados.tirar("modelos", e.dataset.id); desenhar(true); }, "Excluir"),
     "visual-limpar": (e) => { mudarVisual(e.dataset.id, Resumo.visual()); desenhar(true); },
+    icone: (e) => {
+      const p = Dados.um("pastas", e.dataset.pasta), a = p ? null : base().areas.find((x) => x.id === e.dataset.area), atual = p ? (ICONES.has(p.icone) ? p.icone : "") : iconeDe(a);
+      const op = (id, nome, fig) => `<label title="${nome}"><input type="radio" name="i" value="${id}" aria-label="${nome}" ${id === atual ? "checked" : ""}><span>${fig}</span></label>`;
+      janela(`<h2>Escolher ícone</h2><p class="fraco">${esc(p ? p.nome : a.nome)}</p><div class="icones" role="radiogroup" aria-label="Ícones">${op("", p ? "Sem ícone" : "Usar letras", p ? "Sem" : esc(a.cod))}${[...ICONES].map(([id, x]) => op(id, x.nome, desenho(id))).join("")}</div>`, (f) => {
+        const icone = f.get("i") || "";
+        if (p) Dados.por("pastas", { ...p, icone }); else Dados.por("gostos", { id: "icone-" + a.id, icone });
+        desenhar(true);
+      });
+      $("#janela input:checked")?.scrollIntoView({ block: "nearest" });
+    },
     "nova-pasta": (e) => {
       const p = Dados.um("pastas", e.dataset.id);
       janela(`<h2>${p ? "Mudar nome da pasta" : "Nova pasta"}</h2><label class="campo">Nome da pasta<input name="n" required maxlength="60" value="${esc(p ? p.nome : "")}"></label>`, (f) => {
