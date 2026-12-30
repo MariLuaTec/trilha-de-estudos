@@ -35,8 +35,13 @@ test("artigo de outro assunto, desambiguação ou falta de internet caem no rote
   for (const p of [[{ title: "Futebol", index: 1 }], [{ title: "Crochê", index: 1, pageprops: { disambiguation: "" } }], []]) { const r = await S.sugerir("Crochê", web(p, [{ toclevel: 1, line: "Regras" }])); assert.equal(r.origem, "geral"); assert.equal(r.falhou, false); assert.equal(niveis(r.topicos), "12345"); }
   const r = await S.sugerir("Crochê", async () => { throw new Error("sem internet"); }); assert.equal(r.origem, "geral"); assert.equal(r.falhou, true);
 });
+test("o título exato vale mesmo quando a Wikipédia redireciona", async () => {
+  const f = web([], [{ toclevel: 1, line: "Barroco" }]);
+  const r = await S.sugerir("História da música", async (u) => (new URL(u).searchParams.get("titles") ? { ok: true, json: async () => ({ query: { pages: [{ title: "Música na história" }] } }) } : f(u)));
+  assert.equal(r.origem, "wikipedia"); assert.equal(r.titulo, "Música na história");
+});
 test("só o nome da área é enviado", async () => {
   const us = []; const f = web([{ title: "Crochê", index: 1 }], [{ toclevel: 1, line: "Pontos" }]);
   await S.sugerir("Crochê", (u, o) => { us.push([u, o]); return f(u); });
-  assert.equal(us.length, 3); for (const [u, o] of us) { assert.equal(new URL(u).host, "pt.wikipedia.org"); assert.equal(o.credentials, "omit"); assert.equal(o.referrerPolicy, "no-referrer"); }
+  assert.equal(us.length, 4); for (const [u, o] of us) { assert.equal(new URL(u).host, "pt.wikipedia.org"); assert.equal(o.credentials, "omit"); assert.equal(o.referrerPolicy, "no-referrer"); }
 });

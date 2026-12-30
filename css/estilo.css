@@ -22,6 +22,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .menu{position:sticky;top:0;height:100dvh;padding:24px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--linha)}
 .marca{display:flex;align-items:center;gap:10px;font-weight:850;font-size:1.1rem;padding:0 10px 18px;letter-spacing:-.01em}
 .marca img{width:34px;height:34px}
+.itens{display:flex;flex-direction:column;gap:4px}
 .menu a.it{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--tinta);font-weight:600}
 .menu a.it:hover{background:var(--suave)}
 .menu a.it[aria-current]{background:var(--sinal);color:#1f1e1c}
@@ -259,14 +260,17 @@ dialog input:not([type=checkbox]):not([type=radio]),dialog textarea,dialog selec
 
 @media (max-width:820px){
   .casca{display:block}
-  :root{--alto:calc(55px + env(safe-area-inset-top))}
-  /* A primeira fileira, com a marca e o tema, sai da tela ao rolar. A segunda fica. */
-  .menu{top:-46px;height:auto;flex-flow:row wrap;gap:0 2px;padding:env(safe-area-inset-top) 6px 4px;background:var(--papel);border:0;border-bottom:1px solid var(--linha);z-index:5}
-  .menu .marca{flex:1 0 calc(100% - 60px);height:46px;padding:0 10px;font-size:1.05rem}.menu .marca img{width:28px;height:28px}
+  :root{--alto:env(safe-area-inset-top,0px);--pe:calc(58px + env(safe-area-inset-bottom,0px))}
+  html{scroll-padding-bottom:calc(var(--pe) + 12px)}
+  /* A marca e o tema ficam no começo da página. O menu fica fixo no rodapé. */
+  .menu{position:static;height:auto;flex-direction:row;gap:0;padding:env(safe-area-inset-top) 6px 0;background:var(--papel);border:0;border-bottom:1px solid var(--linha)}
+  .itens{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-direction:row;gap:2px;height:var(--pe);padding:4px 6px env(safe-area-inset-bottom);background:var(--papel);border-top:1px solid var(--borda);box-shadow:0 -2px 10px #00000014}
+  #aviso{bottom:calc(var(--pe) + 12px)}
+  .menu .marca{flex:1;height:46px;padding:0 10px;font-size:1.05rem}.menu .marca img{width:28px;height:28px}
   /* No celular o botão do tema mostra só o desenho. O nome continua para leitores de tela. */
   .menu .tema{margin:1px 4px 1px 0;border:0;padding:0;width:44px;justify-content:center}.menu .tema span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .menu a.it{flex:1 1 13%;min-width:0;flex-direction:column;gap:2px;padding:6px 0 4px;font-size:.72rem}
-  main{padding:20px 16px calc(40px + env(safe-area-inset-bottom))}
+  .menu a.it{flex:1 1 13%;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:4px 0;margin-bottom:4px;font-size:.72rem}
+  main{padding:20px 16px calc(var(--pe) + 32px)}
   .entrada{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .cartaz svg{display:none}
   .porta{justify-content:flex-start;max-width:none}
@@ -336,6 +340,6 @@ dialog input:not([type=checkbox]):not([type=radio]),dialog textarea,dialog selec
   .tudo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   article.folha{padding:16px}
 }
-@media (max-width:380px){.menu{padding-left:2px;padding-right:2px;gap:0}.menu a.it{flex-basis:auto;font-size:.7rem}.formata{gap:4px}.formata .bt{padding-inline:4px;font-size:.84rem}}
+@media (max-width:380px){.itens{padding-left:2px;padding-right:2px;gap:0}.menu a.it{flex-basis:auto;font-size:.7rem}.formata{gap:4px}.formata .bt{padding-inline:4px;font-size:.84rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{:root,:root[data-tema]{color-scheme:light;--papel:#fff;--tinta:#000;--fraca:#444;--linha:#bbb;--foco:#000}.menu,.nao-imprimir,#aviso{display:none!important}.casca{display:block}body{background:#fff;color:#000}main{padding:0;max-width:none}.quadro{height:80vh}}
+@media print{:root,:root[data-tema]{color-scheme:light;--papel:#fff;--tinta:#000;--fraca:#444;--linha:#bbb;--foco:#000}.menu,.itens,.nao-imprimir,#aviso{display:none!important}.casca{display:block}body{background:#fff;color:#000}main{padding:0;max-width:none}.quadro{height:80vh}}

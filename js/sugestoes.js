@@ -74,10 +74,13 @@
         return await r.json();
       } finally { clearTimeout(fim); }
     };
-    const achados = (await pedir({ action: "query", generator: "search", gsrsearch: nome, gsrlimit: "6", gsrnamespace: "0", prop: "pageprops", ppprop: "disambiguation", redirects: "1" })).query?.pages || [];
-    const k = chave(nome), ps = k.split(" "), serve = achados.filter((p) => !p.pageprops || !("disambiguation" in p.pageprops)).sort((a, b) => a.index - b.index);
+    const bom = (p) => !p.missing && !p.invalid && !(p.pageprops && "disambiguation" in p.pageprops);
+    /* Primeiro o título exato, que também segue os redirecionamentos da Wikipédia. */
+    let p = ((await pedir({ action: "query", titles: nome.replace(/[|#<>[\]{}]/g, " ").trim(), prop: "pageprops", ppprop: "disambiguation", redirects: "1" })).query?.pages || []).find(bom);
+    const achados = p ? [] : (await pedir({ action: "query", generator: "search", gsrsearch: nome, gsrlimit: "6", gsrnamespace: "0", prop: "pageprops", ppprop: "disambiguation", redirects: "1" })).query?.pages || [];
+    const k = chave(nome), ps = k.split(" "), serve = achados.filter(bom).sort((a, b) => a.index - b.index);
     /* O título precisa falar do mesmo assunto, senão a sugestão engana. */
-    const p = serve.find((a) => chave(a.title) === k) || serve.find((a) => { const t = chave(a.title).split(" "); return ps.every((x) => t.includes(x)); });
+    p ||= serve.find((a) => chave(a.title) === k) || serve.find((a) => { const t = chave(a.title).split(" "); return ps.every((x) => t.includes(x)); });
     if (!p) return null;
     const [art, cat] = await Promise.all([
       pedir({ action: "parse", page: p.title, prop: "sections", redirects: "1" }),
