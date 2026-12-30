@@ -401,8 +401,8 @@
     <section class="sec previa"><h2>Como fica</h2>${folha}</section></div>`
     : `<div class="lado"><button class="bt" data-a="salvar-modelo" data-id="${esc(id)}">Salvar como modelo</button><button class="bt mal" data-a="tirar-resumo" data-id="${esc(id)}">Excluir resumo</button></div>
     <form class="cartao" data-id="${esc(id)}" data-f="nada"><label class="campo">Título<input data-c="r-titulo" maxlength="120" value="${esc(r.titulo)}"></label>
-    <label class="campo">Tópico<select data-c="r-top"><option value="">Nenhum</option>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${r.top === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label>
-    ${escolhePasta(pastaDe(r)?.id, 'data-c="r-pasta"')}</form>
+    <div class="tudo2"><label class="campo">Tópico<select data-c="r-top"><option value="">Nenhum</option>${base().areas.map((a) => `<optgroup label="${esc(a.nome)}">${a.topicos.map((t) => `<option value="${esc(t.id)}" ${r.top === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    ${escolhePasta(pastaDe(r)?.id, 'data-c="r-pasta"')}</div></form>
     <section class="sec escrita"><h2 id="r-rot">Resumo</h2><div class="formata" role="group" aria-label="Formatar texto">${Object.entries(Resumo.BOTOES).map(([k, [n, longo]]) => `<button type="button" class="bt" data-a="formata" data-q="${k}" aria-pressed="false" ${longo ? `aria-label="${longo}"` : ""}><span>${n}</span></button>`).join("")}</div>
     <article class="cartao folha" ${Resumo.atributos(v)}><div id="r-txt" class="texto" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="r-rot" aria-describedby="r-aj" spellcheck="true" data-id="${esc(id)}"></div></article><p id="r-aj" class="fraco pq">Escolha um trecho e toque em um botão, ou toque no botão e escreva. Tudo é salvo enquanto você escreve.</p></section>`}`;
   }
