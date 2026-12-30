@@ -18,13 +18,14 @@
     for (const e of todos) if (e.pai) filhos.set(e.pai, [...(filhos.get(e.pai) || []), e]);
     const pronto = (t) => ({ ...t, nivel: t.nivel || 1, subs: [...(t.subs || []).map((nome) => ({ nome, id: t.id + "/" + slug(nome) })), ...(filhos.get(t.id) || []).map((e) => ({ nome: e.nome, id: t.id + "/" + slug(e.nome), extra: e.id }))] });
     const meus = (id, desc) => extras.filter((e) => e.area === id).map((e) => ({ id: e.id, nome: e.nome, desc, meu: 1, nivel: e.nivel, subs: e.subs }));
+    const pintar = (a) => { const c = Dados.um("gostos", "icone-" + a.id)?.cor; return { ...a, corInicial: a.cor, cor: CORES.some(([x]) => x === c) ? c : a.cor }; };
     return [
       ...AREAS.map((a) => ({ ...a, topicos: [...a.topicos, ...meus(a.id, "Tópico seu")].map(pronto) })),
       ...Dados.todos("areas").sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome)).map((a) => {
         const app = a.base && AREAS.find((x) => x.id === a.base);
         return { id: a.id, cod: app?.cod || a.nome.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "ME", nome: a.nome, cor: app?.cor || "#5F5850", minha: 1, edital: a.edital, base: a.base, links: app?.links || [], topicos: [...a.topicos.map((t) => ({ ...t, desc: "" })), ...meus(a.id, "")].map(pronto) };
       }),
-    ];
+    ].map(pintar);
   }
   let cache = null;
   function base() {
@@ -72,8 +73,17 @@
   }
   const iconeDe = (a) => { const id = Dados.um("gostos", "icone-" + a.id)?.icone ?? palpite(a.nome); return ICONES.has(id) ? id : ""; };
   const cod = (a) => { const i = iconeDe(a); return `<span class="cod" data-cod="${esc(a.cod)}" style="--cor:${a.cor}" aria-hidden="true">${i ? desenho(i) : esc(a.cod)}</span>`; };
-  const PASTA = '<path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
-  const figPasta = (p) => `<span class="fig"><svg viewBox="0 0 24 24" aria-hidden="true">${PASTA}</svg>${ICONES.has(p.icone) ? desenho(p.icone) : ""}</span>`;
+  const CORES = [["#C2325B", "Rosa"], ["#C0392B", "Vermelho"], ["#A8481C", "Laranja"], ["#8A6A00", "Amarelo"], ["#2E7D3A", "Verde"], ["#0E7A6E", "Turquesa"], ["#1F6DB5", "Azul"], ["#4A52C9", "Anil"], ["#6B4BC4", "Roxo"], ["#A62C83", "Magenta"], ["#7A4A2B", "Marrom"], ["#5F5850", "Cinza"]];
+  const corPasta = (p) => (CORES.some(([c]) => c === p?.cor) ? p.cor : "#8A6A00");
+  const figPasta = (p) => `<span class="cod fig" style="--cor:${corPasta(p)}" aria-hidden="true">${desenho(ICONES.has(p.icone) ? p.icone : "folder")}</span>`;
+  const LAPIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19z"/><path d="M14.500 6l3.500 3.500"/></svg>';
+  const lapis = (acao, dado, nome) => `<button class="lapis" data-a="${acao}" ${dado} aria-label="Editar ${esc(nome)}" title="Editar">${LAPIS}</button>`;
+  /* Escolha de ícone e de cor, igual para áreas e pastas. */
+  function escolheVisual(icone, cor, primeiro, corInicial) {
+    const op = (id, nome, fig) => `<label title="${nome}"><input type="radio" name="i" value="${id}" aria-label="${nome}" ${id === icone ? "checked" : ""}><span>${fig}</span></label>`;
+    return `<fieldset class="visual" style="--cor:${cor || corInicial}"><legend>Ícone</legend><div class="icones">${primeiro ? op("", "Usar letras", esc(primeiro)) : ""}${[...ICONES].map(([id, x]) => op(id, x.nome, desenho(id))).join("")}</div>
+      <div class="cores" role="radiogroup" aria-label="Cor">${(corInicial && !CORES.some(([c]) => c === corInicial) ? [[corInicial, "Cor original"]] : []).concat(CORES).map(([c, n]) => `<label title="${n}"><input type="radio" name="c" data-c="cor" value="${c}" aria-label="${n}" ${c === (cor || corInicial) ? "checked" : ""}><span style="--c:${c}"></span></label>`).join("")}</div></fieldset>`;
+  }
   const via = (a) => { const ns = niveisDe(a), pts = ns.length > 1 ? ns.map((n) => resumoSit(doNivel(a, n))) : a.topicos.slice(0, 16).map((t) => base().sit.get(t.id)); return `<div class="via" style="--cor:${a.cor}" aria-hidden="true">${pts.map((p) => `<span class="pt ${p}"></span>`).join("")}</div>`; };
   const et = (s) => `<span class="et ${s}">${SIT[s]}</span>`;
   const links = (ls) => `<ul class="links">${ls.map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><small>${esc(d)}</small></li>`).join("")}</ul>`;
@@ -160,8 +170,8 @@
     const tops = varios ? doNivel(a, nv) : a.topicos, assunto = ed?.grade ? "" : a.nome;
     const lista = tops.filter((t) => { const s = b.sit.get(t.id); return so === "faltam" ? s !== "dominado" : so === "dominado" ? s === "dominado" : true; });
     const sel = new Set(escolhidos()), n = contagem(a), end = (k, f) => `#/areas/${esc(id)}?n=${k}${f === "todos" ? "" : "&so=" + f}`;
-    return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado">${cod(a)}<h1>${esc(a.nome)}</h1></div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
-    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button>${a.minha && !ed ? `<button class="bt" data-a="sugerir" data-area="${esc(id)}">Sugerir tópicos</button>` : ""}<button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button><button class="bt" data-a="icone" data-area="${esc(id)}">Escolher ícone</button>${a.minha ? `<button class="bt mal" data-a="tirar-area" data-area="${esc(id)}">Remover ${ed ? (ed.grade ? "semestre" : "disciplina") : "área"}</button>` : ""}</div></div>
+    return `<div class="topo">${ed ? `<a href="#/provas/edital/${esc(ed.id)}">${esc(ed.nome)}</a>` : '<a href="#/areas">Áreas</a>'}<div class="lado titulo">${cod(a)}<h1>${esc(a.nome)}</h1>${lapis("editar-area", `data-area="${esc(id)}"`, a.nome)}</div><p class="fraco">${n === a.topicos.length && n ? "Você domina todos os tópicos." : `Você domina ${n} de ${plural(a.topicos.length, "tópico", "tópicos")}. Faltam ${a.topicos.length - n}.`}</p>
+    <div class="lado"><button class="bt" data-a="novo-top" data-area="${esc(id)}" data-nivel="${nv}">Adicionar tópico</button>${a.minha && !ed ? `<button class="bt" data-a="sugerir" data-area="${esc(id)}">Sugerir tópicos</button>` : ""}<button class="bt" data-a="mapa-area" data-area="${esc(id)}" data-nivel="${nv}">Criar mapa mental ${varios ? "deste nível" : "desta área"}</button></div></div>
     ${sel.size ? `<div class="fixa"><b>${plural(sel.size, "tópico escolhido", "tópicos escolhidos")}</b><div class="lado"><button class="bt leve" data-a="limpar-sel">Limpar</button><a class="bt" href="#/simulados?sel=1">Fazer simulado</a><a class="bt pri" href="#/plano/novo?sel=1">Montar plano</a></div></div>` : ""}
     ${varios ? `<nav class="niveis" aria-label="Nível" style="--cor:${a.cor}">${ns.map((k) => { const ts = doNivel(a, k), d = ts.filter((t) => b.sit.get(t.id) === "dominado").length; return `<a href="${end(k, so)}" ${k === nv ? 'aria-current="true"' : ""}><span class="pt ${resumoSit(ts)}" aria-hidden="true"></span><b>${NOMES[k]}</b><small class="num">${d} de ${ts.length}</small></a>`; }).join("")}</nav>` : ""}
     <section class="sec"><div class="lado entre"><div><h2>${varios ? "Tópicos do nível " + NOMES[nv].toLowerCase() : "Tópicos"}</h2>${varios ? `<p class="fraco">${NIVEIS[nv][1]}.</p>` : ""}</div><div class="abas">${[["todos", "Todos"], ["faltam", "Faltam"], ["dominado", "Dominados"]].map(([k, r]) => `<a class="bt ${so === k ? "pri" : ""}" ${so === k ? 'aria-current="true"' : ""} href="${end(nv, k)}">${r}</a>`).join("")}</div></div>
@@ -414,34 +424,37 @@
   const porNome = (a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true });
   const pastas = () => Dados.todos("pastas").sort(porNome);
   const pastaDe = (r) => (r?.pasta && Dados.um("pastas", r.pasta)) || null;
-  const resumosDe = (id) => Dados.todos("resumos").filter((r) => (pastaDe(r)?.id || "") === id).sort((a, b) => b.u - a.u);
+  /* As pastas guardam resumos e mapas mentais: "c" é a coleção e "r" é o registro. */
+  const itens = () => ["resumos", "mapas"].flatMap((c) => Dados.todos(c).map((r) => ({ c, r }))).sort((a, b) => b.r.u - a.r.u);
+  const itensDe = (id) => itens().filter(({ r }) => (pastaDe(r)?.id || "") === id);
+  const conta = (l) => { const m = l.filter((x) => x.c === "mapas").length, n = l.length - m; return !l.length ? "Vazia" : [n && plural(n, "resumo", "resumos"), m && plural(m, "mapa mental", "mapas mentais")].filter(Boolean).join(" e "); };
   const escolhePasta = (atual, at) => `<label class="campo">Pasta<select ${at}><option value="">Sem pasta</option>${pastas().map((p) => `<option value="${esc(p.id)}" ${p.id === atual ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>`;
   const cartaoResumo = (r) => `<a class="cartao item folha" ${Resumo.atributos({ ...r.est, tam: "", esp: "", folha: "" })} href="#/caderno/resumo/${esc(r.id)}"><h3>${esc(r.titulo || "Sem título")}</h3><p class="fraco pq">${esc(Resumo.limpo(r.txt).slice(0, 160) || "Vazio")}</p></a>`;
+  const cartaoMapa = (r) => `<a class="cartao item" href="#/caderno/mapa/${esc(r.id)}"><h3>${esc(r.raiz.t || "Sem título")}</h3><p class="fraco pq">Mapa mental com ${plural(contar(r.raiz) - 1, "ramo", "ramos")}</p></a>`;
+  const cartaoItem = ({ c, r }) => (c === "mapas" ? cartaoMapa(r) : cartaoResumo(r));
   T.caderno = (aba = "resumos", q, sub) => {
     if (aba === "resumo") return telaResumo(sub, q);
     if (aba === "mapa") return telaMapa(sub);
     if (aba === "pasta") return telaPasta(sub);
-    const mapas = aba === "mapas", ps = mapas ? [] : pastas(), ms = Dados.todos("modelos").sort(porNome), soltos = mapas ? [] : resumosDe("");
-    const topo = `<div class="topo"><h1>Caderno</h1></div><div class="lado entre"><div class="abas">${[["resumos", "Resumos"], ["mapas", "Mapas mentais"]].map(([k, r]) => `<a class="bt ${(k === "mapas") === mapas ? "pri" : ""}" ${(k === "mapas") === mapas ? 'aria-current="true"' : ""} href="#/caderno/${k}">${r}</a>`).join("")}</div><div class="lado">${mapas ? '<button class="bt" data-a="novo-mapa">Novo mapa</button>' : '<button class="bt" data-a="nova-pasta">Nova pasta</button><button class="bt" data-a="novo-resumo">Novo resumo</button>'}</div></div>`;
-    if (mapas) {
-      const l = Dados.todos("mapas").sort((a, b) => b.u - a.u);
-      return topo + (l.length ? `<div class="grade">${l.map((r) => `<a class="cartao item" href="#/caderno/mapa/${esc(r.id)}"><h3>${esc(r.raiz.t || "Sem título")}</h3><p class="fraco pq">${plural(contar(r.raiz) - 1, "ramo", "ramos")}</p></a>`).join("")}</div>` : `<div class="vazio"><p>Um mapa mental começa com uma ideia no centro. Você também pode criar um a partir de qualquer área.</p></div>`);
-    }
-    const lista = soltos.length ? `<div class="grade">${soltos.map(cartaoResumo).join("")}</div>` : "";
+    const mapas = aba === "mapas", ps = pastas(), ms = mapas ? [] : Dados.todos("modelos").sort(porNome), soltos = itensDe("").filter((x) => (x.c === "mapas") === mapas);
+    const topo = `<div class="topo"><h1>Caderno</h1></div><div class="lado entre"><div class="abas">${[["resumos", "Resumos"], ["mapas", "Mapas mentais"]].map(([k, r]) => `<a class="bt ${(k === "mapas") === mapas ? "pri" : ""}" ${(k === "mapas") === mapas ? 'aria-current="true"' : ""} href="#/caderno/${k}">${r}</a>`).join("")}</div><div class="lado"><button class="bt" data-a="nova-pasta">Nova pasta</button>${mapas ? '<button class="bt" data-a="novo-mapa">Novo mapa</button>' : '<button class="bt" data-a="novo-resumo">Novo resumo</button>'}</div></div>`;
+    const lista = soltos.length ? `<div class="grade">${soltos.map(cartaoItem).join("")}</div>` : "";
     return `${topo}
-    ${ps.length ? `<section class="sec"><h2>Pastas</h2><div class="grade">${ps.map((p) => `<a class="cartao item pasta" href="#/caderno/pasta/${esc(p.id)}">${figPasta(p)}<span><h3>${esc(p.nome)}</h3><p class="fraco pq">${plural(resumosDe(p.id).length, "resumo", "resumos")}</p></span></a>`).join("")}</div></section>${lista ? `<section class="sec"><h2>Sem pasta</h2>${lista}</section>` : ""}`
-    : lista || `<div class="vazio"><p>Escreva com as suas palavras o que aprendeu. Isso ajuda a fixar.</p></div>`}
+    ${ps.length ? `<section class="sec"><h2>Pastas</h2><div class="grade">${ps.map((p) => `<div class="com-lapis"><a class="cartao item pasta" href="#/caderno/pasta/${esc(p.id)}">${figPasta(p)}<span><h3>${esc(p.nome)}</h3><p class="fraco pq">${conta(itensDe(p.id))}</p></span></a>${lapis("nova-pasta", `data-id="${esc(p.id)}"`, p.nome)}</div>`).join("")}</div></section>${lista ? `<section class="sec"><h2>Sem pasta</h2>${lista}</section>` : ""}`
+    : lista || `<div class="vazio"><p>${mapas ? "Um mapa mental começa com uma ideia no centro. Você também pode criar um a partir de qualquer área." : "Escreva com as suas palavras o que aprendeu. Isso ajuda a fixar."}</p></div>`}
     ${ms.length ? `<section class="sec"><h2>Meus modelos</h2><ul class="modelos cartao">${ms.map((m) => `<li class="lado entre"><b>${esc(m.nome)}</b><span class="lado"><button class="bt" data-a="novo-resumo" data-modelo="${esc(m.id)}" aria-label="Usar modelo ${esc(m.nome)}">Usar</button><button class="bt mal" data-a="tirar-modelo" data-id="${esc(m.id)}" aria-label="Excluir modelo ${esc(m.nome)}">Excluir</button></span></li>`).join("")}</ul></section>` : ""}`;
   };
   function telaPasta(id) {
     const p = Dados.um("pastas", id);
     if (!p) return naoAchei("Essa pasta não existe mais.", "#/caderno", "Ver caderno");
-    const l = resumosDe(id);
-    return `<div class="topo"><a href="#/caderno">Caderno</a><div class="lado pasta">${figPasta(p)}<h1>${esc(p.nome)}</h1></div><p class="fraco">${plural(l.length, "resumo", "resumos")}</p></div>
-    <div class="lado"><button class="bt pri" data-a="novo-resumo" data-pasta="${esc(id)}">Novo resumo</button><button class="bt" data-a="encher-pasta" data-id="${esc(id)}">Escolher resumos</button><button class="bt" data-a="nova-pasta" data-id="${esc(id)}">Mudar nome</button><button class="bt" data-a="icone" data-pasta="${esc(id)}">Escolher ícone</button><button class="bt mal" data-a="tirar-pasta" data-id="${esc(id)}">Excluir pasta</button></div>
-    ${l.length ? `<div class="grade">${l.map(cartaoResumo).join("")}</div>` : '<div class="vazio"><p>Esta pasta está vazia. Crie um resumo aqui ou escolha resumos que você já tem.</p></div>'}`;
+    const l = itensDe(id);
+    return `<div class="topo"><a href="#/caderno">Caderno</a><div class="lado titulo">${figPasta(p)}<h1>${esc(p.nome)}</h1>${lapis("nova-pasta", `data-id="${esc(id)}"`, p.nome)}</div><p class="fraco">${conta(l)}</p></div>
+    <div class="lado"><button class="bt pri" data-a="novo-resumo" data-pasta="${esc(id)}">Novo resumo</button><button class="bt" data-a="novo-mapa" data-pasta="${esc(id)}">Novo mapa</button><button class="bt" data-a="encher-pasta" data-id="${esc(id)}">Adicionar do caderno</button></div>
+    ${l.length ? `<div class="grade">${l.map(cartaoItem).join("")}</div>` : '<div class="vazio"><p>Esta pasta está vazia. Crie um resumo ou um mapa aqui, ou adicione os que você já tem.</p></div>'}`;
   }
-  const guardarEm = (r, pasta) => Dados.por("resumos", { ...r, pasta });
+  const marcaItens = (l, id) => l.map(({ c, r }) => { const o = pastaDe(r), nota = [c === "mapas" && "Mapa mental", o && o.id !== id && "Está em " + o.nome].filter(Boolean).join(". "); return `<label class="marcar"><input type="checkbox" name="r" value="${c + ":" + esc(r.id)}" ${o && o.id === id ? "checked" : ""}> <span>${esc((c === "mapas" ? r.raiz.t : r.titulo) || "Sem título")}${nota ? ` <small class="fraco">${esc(nota)}</small>` : ""}</span></label>`; }).join("");
+  const porItens = (l, id, f) => { const sim = new Set(f.getAll("r")); for (const x of l) { const era = pastaDe(x.r)?.id === id; if (sim.has(x.c + ":" + x.r.id) !== era) guardarEm(x, era ? "" : id); } };
+  const guardarEm = ({ c, r }, pasta) => Dados.por(c, { ...r, pasta });
   const contar = (n) => 1 + (n.f || []).reduce((s, x) => s + contar(x), 0);
   const visualPadrao = () => Dados.um("gostos", "resumo")?.est;
   function telaResumo(id, q) {
@@ -477,9 +490,10 @@
     const m = Dados.um("mapas", id);
     if (!m) return naoAchei("Esse mapa não existe mais.", "#/caderno/mapas", "Ver mapas");
     if (mp.id !== id) mp = { id, no: m.raiz.id, v: null };
-    return `<div class="lado entre"><a href="#/caderno/mapas">Mapas mentais</a><h1 style="font-size:1.3rem">${esc(m.raiz.t || "Sem título")}</h1></div>
+    return `<div class="lado entre"><span class="lado"><a href="#/caderno/mapas">Mapas mentais</a>${pastaDe(m) ? `<a href="#/caderno/pasta/${esc(m.pasta)}">${esc(pastaDe(m).nome)}</a>` : ""}</span><h1 style="font-size:1.3rem">${esc(m.raiz.t || "Sem título")}</h1></div>
     <form data-f="no" class="lado"><input id="no-txt" style="flex:1 1 220px;width:auto" maxlength="140" aria-label="Texto do ramo escolhido" autocomplete="off"><button type="button" class="bt pri" data-a="no-filho">Novo ramo</button><button type="button" class="bt" data-a="no-irmao">Ramo ao lado</button><button type="button" class="bt mal" data-a="no-tirar">Apagar ramo</button></form>
     <div class="lado"><button class="bt" data-a="zoom" data-z="0.8">Aproximar</button><button class="bt" data-a="zoom" data-z="1.25">Afastar</button><button class="bt" data-a="zoom" data-z="0">Ver tudo</button><button class="bt" data-a="mapa-png">Baixar imagem</button><button class="bt mal" data-a="tirar-mapa">Excluir mapa</button></div>
+    ${pastas().length ? `<div class="pasta-mapa">${escolhePasta(pastaDe(m)?.id, 'data-c="m-pasta"')}</div>` : ""}
     <div class="quadro" id="quadro"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Mapa mental"></svg></div>
     <p class="fraco pq">Toque em um ramo para mudar o texto. Arraste o fundo para se mover pelo mapa.</p>`;
   }
@@ -611,7 +625,7 @@
   let tAviso;
   function avisar(t) { const a = $("#aviso"); a.textContent = t; a.classList.add("on"); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("on"), 3500); }
   function janela(html, ok, onde = {}) {
-    const j = $("#janela");
+    const j = $("#janela"); if (j.open) j.close();
     j.innerHTML = `<form method="dialog">${html}<p class="erro" role="alert" hidden></p><div class="lado"><button class="bt ${onde.mal ? "mal" : "pri"}" value="ok">${onde.ok || "Salvar"}</button><button class="bt leve" value="nao" formnovalidate>Cancelar</button></div></form>`;
     $("form", j).onsubmit = async (e) => {
       if (e.submitter?.value === "nao") return;
@@ -619,7 +633,7 @@
       const er = await ok(new FormData(e.target)); b.disabled = false;
       if (er) { const p = $(".erro", j); p.textContent = er; p.hidden = false; } else j.close();
     };
-    j.showModal();
+    j.showModal(); $(".icones input:checked", j)?.parentElement.scrollIntoView({ block: "nearest" }); j.scrollTop = 0;
   }
   const confirmar = (t, d, ok, r) => janela(`<h2>${esc(t)}</h2><p>${esc(d)}</p>`, ok, { ok: r, mal: 1 });
   function baixar(b, nome) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome.replace(/[\\/:*?"<>|]/g, " "); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -674,44 +688,46 @@
     "salvar-modelo": (e) => { const r = Dados.um("resumos", e.dataset.id); janela(`<h2>Salvar como modelo</h2><p>O texto e o visual deste resumo viram um ponto de partida para outros.</p><label class="campo">Nome do modelo<input name="n" required maxlength="60"></label>`, (f) => { if (!f.get("n").trim()) return "Escreva um nome."; Dados.por("modelos", { nome: f.get("n").trim(), txt: r.txt || "", est: Resumo.visual(r.est) }); avisar("Modelo salvo no caderno"); }); },
     "tirar-modelo": (e) => confirmar("Excluir modelo?", "Os resumos feitos com ele continuam no caderno.", () => { Dados.tirar("modelos", e.dataset.id); desenhar(true); }, "Excluir"),
     "visual-limpar": (e) => { mudarVisual(e.dataset.id, Resumo.visual()); desenhar(true); },
-    icone: (e) => {
-      const p = Dados.um("pastas", e.dataset.pasta), a = p ? null : base().areas.find((x) => x.id === e.dataset.area), atual = p ? (ICONES.has(p.icone) ? p.icone : "") : iconeDe(a);
-      const op = (id, nome, fig) => `<label title="${nome}"><input type="radio" name="i" value="${id}" aria-label="${nome}" ${id === atual ? "checked" : ""}><span>${fig}</span></label>`;
-      janela(`<h2>Escolher ícone</h2><p class="fraco">${esc(p ? p.nome : a.nome)}</p><div class="icones" role="radiogroup" aria-label="Ícones">${op("", p ? "Sem ícone" : "Usar letras", p ? "Sem" : esc(a.cod))}${[...ICONES].map(([id, x]) => op(id, x.nome, desenho(id))).join("")}</div>`, (f) => {
-        const icone = f.get("i") || "";
-        if (p) Dados.por("pastas", { ...p, icone }); else Dados.por("gostos", { id: "icone-" + a.id, icone });
+    "editar-area": (e) => {
+      const a = base().areas.find((x) => x.id === e.dataset.area), ed = a.edital && Dados.um("editais", a.edital), nome = a.minha && !ed, oque = ed ? (ed.grade ? "semestre" : "disciplina") : "área";
+      janela(`<h2>Editar ${oque}</h2>${nome ? `<label class="campo">Nome<input name="n" required maxlength="60" value="${esc(a.nome)}"></label>` : `<p class="fraco">${esc(a.nome)}</p>`}${escolheVisual(iconeDe(a), a.cor, a.cod, a.corInicial)}${a.minha ? `<button type="button" class="bt mal" data-a="tirar-area" data-area="${esc(a.id)}">Remover ${oque}</button>` : ""}`, (f) => {
+        if (nome) { const n = f.get("n").trim(); if (!n) return "Escreva um nome."; if (n !== a.nome) Dados.por("areas", { ...Dados.um("areas", a.id), nome: n }); }
+        Dados.por("gostos", { id: "icone-" + a.id, icone: f.get("i") || "", cor: f.get("c") || "" });
         desenhar(true);
       });
-      $("#janela input:checked")?.scrollIntoView({ block: "nearest" });
     },
+    /* Cria ou edita: nome, ícone, cor e resumos na mesma janela. */
     "nova-pasta": (e) => {
-      const p = Dados.um("pastas", e.dataset.id);
-      janela(`<h2>${p ? "Mudar nome da pasta" : "Nova pasta"}</h2><label class="campo">Nome da pasta<input name="n" required maxlength="60" value="${esc(p ? p.nome : "")}"></label>`, (f) => {
+      const p = Dados.um("pastas", e.dataset.id), l = itens();
+      janela(`<h2>${p ? "Editar pasta" : "Nova pasta"}</h2><label class="campo">Nome da pasta<input name="n" required maxlength="60" autocomplete="off" value="${esc(p ? p.nome : "")}"></label>${escolheVisual(ICONES.has(p?.icone) ? p.icone : "folder", p?.cor, "", corPasta(p))}
+        <fieldset><legend>Resumos e mapas mentais</legend>${p ? "" : '<label class="marcar"><input type="checkbox" name="novo" value="1"><span>Criar um resumo novo nesta pasta</span></label>'}${l.length ? `<div class="lista-res">${marcaItens(l, p?.id)}</div>` : p ? '<p class="fraco">Você ainda não tem resumos nem mapas.</p>' : ""}</fieldset>${p ? `<button type="button" class="bt mal" data-a="tirar-pasta" data-id="${esc(p.id)}">Excluir pasta</button>` : ""}`, (f) => {
         const nome = f.get("n").trim(); if (!nome) return "Escreva um nome.";
         if (pastas().some((x) => x.id !== p?.id && x.nome.toLowerCase() === nome.toLowerCase())) return "Já existe uma pasta com esse nome.";
-        const n = Dados.por("pastas", { ...p, nome }); p ? desenhar(true) : ir("#/caderno/pasta/" + n.id);
+        const n = Dados.por("pastas", { ...p, nome, icone: f.get("i") || "folder", cor: f.get("c") || "" });
+        porItens(l, n.id, f); if (p) return void desenhar(true);
+        if (f.get("novo")) addEventListener("hashchange", () => A["novo-resumo"]({ dataset: { pasta: n.id } }), { once: true });
+        ir("#/caderno/pasta/" + n.id);
       }, { ok: p ? "Salvar" : "Criar pasta" });
     },
     "encher-pasta": (e) => {
-      const id = e.dataset.id, l = Dados.todos("resumos").sort((a, b) => b.u - a.u); if (!l.length) return avisar("Você ainda não tem resumos");
-      janela(`<h2>Escolher resumos</h2><p>Marque os que ficam nesta pasta. Cada resumo fica em uma pasta só.</p><div class="sec">${l.map((r) => { const o = pastaDe(r); return `<label class="marcar"><input type="checkbox" name="r" value="${esc(r.id)}" ${o?.id === id ? "checked" : ""}> <span>${esc(r.titulo || "Sem título")}${o && o.id !== id ? ` <small class="fraco">Está em ${esc(o.nome)}</small>` : ""}</span></label>`; }).join("")}</div>`, (f) => {
-        const sim = new Set(f.getAll("r"));
-        for (const r of l) { const era = pastaDe(r)?.id === id; if (sim.has(r.id) !== era) guardarEm(r, era ? "" : id); }
+      const id = e.dataset.id, l = itens(); if (!l.length) return avisar("Você ainda não tem resumos nem mapas");
+      janela(`<h2>Adicionar do caderno</h2><p>Marque o que fica nesta pasta. Cada resumo ou mapa fica em uma pasta só.</p><div class="sec">${marcaItens(l, id)}</div>`, (f) => {
+        porItens(l, id, f);
         desenhar(true);
       });
     },
-    "tirar-pasta": (e) => confirmar("Excluir pasta?", "Os resumos dela não são apagados. Eles voltam para o caderno, sem pasta.", () => { const id = e.dataset.id; resumosDe(id).forEach((r) => guardarEm(r, "")); Dados.tirar("pastas", id); ir("#/caderno"); }, "Excluir pasta"),
+    "tirar-pasta": (e) => confirmar("Excluir pasta?", "Os resumos e mapas dela não são apagados. Eles voltam para o caderno, sem pasta.", () => { const id = e.dataset.id; itensDe(id).forEach((x) => guardarEm(x, "")); Dados.tirar("pastas", id); ir("#/caderno"); }, "Excluir pasta"),
     formata: (e) => Folha.formatar(e.dataset.q),
     "tirar-resumo": (e) => confirmar("Excluir resumo?", "Isso não pode ser desfeito.", () => { const p = pastaDe(Dados.um("resumos", e.dataset.id)); Dados.tirar("resumos", e.dataset.id); ir(p ? "#/caderno/pasta/" + p.id : "#/caderno"); }, "Excluir"),
     imprimir: () => print(),
     "baixar-resumo": (e) => { const r = Dados.um("resumos", e.dataset.id); baixar(new Blob([(r.titulo || "Resumo") + "\n\n" + Resumo.puro(r.txt)], { type: "text/plain" }), (r.titulo || "resumo") + ".txt"); },
-    "novo-mapa": () => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id); }, { ok: "Criar mapa" }),
+    "novo-mapa": (e) => janela(`<h2>Novo mapa mental</h2><label class="campo">Ideia central<input name="t" required maxlength="140"></label>${pastas().length ? escolhePasta(e.dataset.pasta, 'name="p"') : ""}`, (f) => { ir("#/caderno/mapa/" + Dados.por("mapas", { pasta: f.get("p") || "", raiz: { id: Dados.novoId(), t: f.get("t"), f: [] } }).id); }, { ok: "Criar mapa" }),
     "mapa-area": (e) => { const a = base().areas.find((x) => x.id === e.dataset.area); ir("#/caderno/mapa/" + Dados.por("mapas", { raiz: { id: Dados.novoId(), t: a.nome + (niveisDe(a).length > 1 ? ": " + NOMES[+e.dataset.nivel].toLowerCase() : ""), f: (niveisDe(a).length > 1 ? doNivel(a, +e.dataset.nivel) : a.topicos).slice(0, 40).map((t) => ({ id: Dados.novoId(), t: t.nome, f: t.subs.slice(0, 12).map((x) => ({ id: Dados.novoId(), t: x.nome, f: [] })) })) } }).id); },
     "no-filho": () => novoNo(false), "no-irmao": () => novoNo(true),
     "no-tirar": () => { const tira = () => { let p; mudarMapa((r, { no, pai }) => { pai.f.splice(pai.f.indexOf(no), 1); p = pai.id; }); mp.no = p; $("#no-txt").blur(); pintarMapa(true); }; const n = contar(Mapa.achar(mapaAtual().raiz, mp.no).no) - 1; n ? confirmar("Apagar ramo?", `${plural(n, "ramo ligado", "ramos ligados")} a ele também ${n === 1 ? "some" : "somem"}.`, tira, "Apagar") : tira(); },
     zoom: (e) => (+e.dataset.z ? zoom(+e.dataset.z) : pintarMapa(true)),
     "mapa-png": () => baixarPng().catch(() => avisar("Não foi possível criar a imagem")),
-    "tirar-mapa": () => confirmar("Excluir mapa?", "Isso não pode ser desfeito.", () => { Dados.tirar("mapas", mp.id); ir("#/caderno/mapas"); }, "Excluir"),
+    "tirar-mapa": () => confirmar("Excluir mapa?", "Isso não pode ser desfeito.", () => { const p = pastaDe(mapaAtual()); Dados.tirar("mapas", mp.id); ir(p ? "#/caderno/pasta/" + p.id : "#/caderno/mapas"); }, "Excluir"),
     exportar: () => baixar(new Blob([Dados.exportar()], { type: "application/json" }), "trilha-de-estudos-" + hoje() + ".json"),
     importar: () => $("#arq").click(),
     "apagar-tudo": () => confirmar("Apagar todos os dados?", "Tudo o que você fez neste aparelho some e não pode ser recuperado.", () => { prova = null; guardarProva(); Dados.esquecer("local"); Dados.abrir("local"); cache = null; desenhar(true); avisar("Dados apagados"); }, "Apagar"),
@@ -826,10 +842,12 @@
     if (c === "ed-cargo") { const er = $(".erro", t.form); if (er) er.textContent = ""; leitura.cargo = t.value === "" ? null : +t.value; filtrarEdital(); }
     if (c === "ed-nivel") { leitura.nivel = t.value; filtrarEdital(); }
     if (c === "tema") mudarTema(t.value);
+    if (c === "cor") t.closest(".visual").style.setProperty("--cor", t.value);
     if (c === "agora") { marcar(t.dataset.id, { sel: t.checked ? 1 : 0 }); desenhar(true); }
     if (c === "st") { marcar(t.dataset.id, { st: t.value }); desenhar(true); if (t.value === "dominado" && base().sit.get(t.dataset.id) === "focar") avisar("O simulado ainda mostra dificuldade neste tópico"); }
     if (t.id === "arq" && t.files[0]) t.files[0].text().then((x) => { Dados.importar(x); desenhar(true); avisar("Cópia recuperada"); }).catch(() => avisar("Este arquivo não é uma cópia da Trilha"));
     if (c === "r-top" || c === "r-pasta") salvarResumo(t);
+    if (c === "m-pasta") { guardarEm({ c: "mapas", r: mapaAtual() }, t.value); desenhar(true); avisar(t.value ? "Mapa guardado na pasta" : "Mapa fora das pastas"); }
     if (c === "r-visual") { const r = Dados.um("resumos", t.form.dataset.id); if (r) { mudarVisual(r.id, Resumo.visual({ ...Resumo.visual(r.est), [t.name]: t.value })); $(".previa .folha").dataset[t.name] = t.value; } }
     if (c === "r-alcance") {
       const usar = () => { alcance = t.value; const r = Dados.um("resumos", t.dataset.id); if (r && alcance !== "este") mudarVisual(r.id, Resumo.visual(r.est)); };
